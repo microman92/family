@@ -10,7 +10,7 @@ const titles = {
   register: 'Создать новое пространство',
   reset: 'Восстановление доступа',
   onboarding: 'Семья начинается с вас',
-  invite: 'Вас ждут в Family',
+  invite: 'Приглашение в семью',
   update: 'Новый пароль',
   help: 'Как работает Family',
   credentials: 'Ваш дополнительный вход',
@@ -52,6 +52,7 @@ export function AccessPage({
   error,
   notice,
   inviteDestination,
+  inviteHeading,
 }: {
   kind?: keyof typeof titles;
   account?: string;
@@ -64,6 +65,7 @@ export function AccessPage({
   error?: string;
   notice?: string;
   inviteDestination?: string;
+  inviteHeading?: string;
 }) {
   const brand = (
     <>
@@ -84,37 +86,42 @@ export function AccessPage({
         )}
         <section className={styles.card} aria-labelledby="access-title">
           <h1 id="access-title">
-            {kind === 'register' && inviteDestination ? 'Вход по приглашению' : titles[kind]}
+            {kind === 'invite'
+              ? (inviteHeading ?? titles.invite)
+              : kind === 'register' && inviteDestination
+                ? 'Вход по приглашению'
+                : titles[kind]}
           </h1>
-          <p>
-            {
+          {kind !== 'invite' && (
+            <p>
               {
-                login: inviteDestination
-                  ? 'Войдите в Family, затем подтвердите приглашение через бота.'
-                  : 'Войдите в своё семейное пространство.',
-                register: inviteDestination
-                  ? 'Войдите в Family, затем подтвердите приглашение через бота.'
-                  : 'Зарегистрируйте личный аккаунт, затем создайте новую семью.',
-                reset: 'Укажите почту, чтобы получить ссылку для восстановления.',
-                update: 'Введите новый пароль для своего аккаунта.',
-                onboarding: (
-                  <>
-                    Вы уже вошли
-                    {account && (
-                      <>
-                        {' '}
-                        как <strong className={styles.account}>{account}</strong>
-                      </>
-                    )}
-                    . У этого аккаунта пока нет семьи.
-                  </>
-                ),
-                invite: 'Подтвердите приглашение после входа.',
-                help: 'Выберите подходящий способ начать работу.',
-                credentials: 'В следующий раз можно войти по логину и паролю.',
-              }[kind]
-            }
-          </p>
+                {
+                  login: inviteDestination
+                    ? 'Войдите в Family, затем подтвердите приглашение через бота.'
+                    : 'Войдите в своё семейное пространство.',
+                  register: inviteDestination
+                    ? 'Войдите в Family, затем подтвердите приглашение через бота.'
+                    : 'Зарегистрируйте личный аккаунт, затем создайте новую семью.',
+                  reset: 'Укажите почту, чтобы получить ссылку для восстановления.',
+                  update: 'Введите новый пароль для своего аккаунта.',
+                  onboarding: (
+                    <>
+                      Вы уже вошли
+                      {account && (
+                        <>
+                          {' '}
+                          как <strong className={styles.account}>{account}</strong>
+                        </>
+                      )}
+                      . У этого аккаунта пока нет семьи.
+                    </>
+                  ),
+                  help: 'Выберите подходящий способ начать работу.',
+                  credentials: 'В следующий раз можно войти по логину и паролю.',
+                }[kind]
+              }
+            </p>
+          )}
           {error && <p role="alert">{error}</p>}
           {notice && <p role="status">{notice}</p>}
           {action && kind !== 'invite' && kind !== 'help' && kind !== 'credentials' && (
@@ -134,29 +141,31 @@ export function AccessPage({
               Вас пригласили в семью? Откройте ссылку из Telegram в этом браузере.
             </p>
           ) : (
-            <nav className={styles.links} aria-label="Способы входа">
-              <Link
-                href={
-                  inviteDestination
-                    ? `/login?next=${encodeURIComponent(inviteDestination)}`
-                    : '/login'
-                }
-              >
-                Вход
-              </Link>
-              <Link
-                href={
-                  inviteDestination
-                    ? `/register?next=${encodeURIComponent(inviteDestination)}`
-                    : '/register'
-                }
-              >
-                Регистрация
-              </Link>
-              <Link href="/reset-password">Забыли пароль?</Link>
-            </nav>
+            kind !== 'invite' && (
+              <nav className={styles.links} aria-label="Способы входа">
+                <Link
+                  href={
+                    inviteDestination
+                      ? `/login?next=${encodeURIComponent(inviteDestination)}`
+                      : '/login'
+                  }
+                >
+                  Вход
+                </Link>
+                <Link
+                  href={
+                    inviteDestination
+                      ? `/register?next=${encodeURIComponent(inviteDestination)}`
+                      : '/register'
+                  }
+                >
+                  Регистрация
+                </Link>
+                <Link href="/reset-password">Забыли пароль?</Link>
+              </nav>
+            )
           )}
-          {kind !== 'help' && (
+          {kind !== 'help' && kind !== 'invite' && (
             <Link
               className={styles.helpLink}
               href={

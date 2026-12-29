@@ -58,6 +58,7 @@
     "eslint": "9.39.5",
     "eslint-config-next": "16.5.3",
     "eslint-config-prettier": "10.1.8",
+    "jsqr": "1.4.0",
     "prettier": "3.9.10",
     "sass": "1.106.1",
     "tailwindcss": "4.3.3",

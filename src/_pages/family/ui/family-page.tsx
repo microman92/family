@@ -1,5 +1,6 @@
 import {
   InvitationForm,
+  RevokeInvitation,
   ChildProfileForm,
   RemoveMember,
   MemberRoleForm,
@@ -21,8 +22,7 @@ type Invite = {
   id: string;
   role: 'member' | 'child';
   expires_at: string;
-  accepted_at: string | null;
-  revoked_at: string | null;
+  status: 'accepted' | 'revoked' | 'expired' | 'active';
 };
 const roleNames = { admin: 'Администратор', member: 'Участник', child: 'Ребёнок' };
 const titles = {
@@ -53,7 +53,7 @@ export function FamilyPage({
   isAdmin: boolean;
   botConfigured: boolean;
   createInvite: (state: InviteState, data: FormData) => Promise<InviteState>;
-  revokeInvite: (form: FormData) => Promise<void>;
+  revokeInvite: (id: string) => Promise<AuthState>;
   currentUser: string;
   childProfiles: { id: string; display_name: string; title: 'prince' | 'princess' | null }[];
   addChild: (state: AuthState, data: FormData) => Promise<AuthState>;
@@ -66,6 +66,9 @@ export function FamilyPage({
     data: FormData,
   ) => Promise<AuthState>;
 }) {
+  const activeIds = invites
+    .filter((invite) => invite.status === 'active')
+    .map((invite) => invite.id);
   return (
     <div className={styles.page}>
       <PageHeading title="Семья" description={name}>
@@ -146,7 +149,7 @@ export function FamilyPage({
       </section>
       {isAdmin && (
         <div className={styles.management}>
-          <InvitationForm action={createInvite} enabled={botConfigured} />
+          <InvitationForm activeIds={activeIds} action={createInvite} enabled={botConfigured} />
           <ChildProfileForm action={addChild} />
         </div>
       )}
@@ -158,23 +161,21 @@ export function FamilyPage({
           ) : (
             <ul className={styles.list}>
               {invites.map((invite) => {
-                const status = invite.accepted_at
-                  ? 'Принято'
-                  : invite.revoked_at
-                    ? 'Отозвано'
-                    : `До ${new Intl.DateTimeFormat('ru-RU', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Tashkent' }).format(new Date(invite.expires_at))}`;
+                const status =
+                  invite.status === 'accepted'
+                    ? 'Принято'
+                    : invite.status === 'revoked'
+                      ? 'Отозвано'
+                      : invite.status === 'expired'
+                        ? 'Срок истёк'
+                        : `До ${new Intl.DateTimeFormat('ru-RU', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Tashkent' }).format(new Date(invite.expires_at))}`;
                 return (
                   <li key={invite.id}>
                     <span>
                       {roleNames[invite.role]} <small>{status}</small>
                     </span>
-                    {!invite.accepted_at && !invite.revoked_at && (
-                      <form action={revokeInvite}>
-                        <input type="hidden" name="id" value={invite.id} />
-                        <Button type="submit" variant="outline" size="sm">
-                          Отозвать
-                        </Button>
-                      </form>
+                    {invite.status === 'active' && (
+                      <RevokeInvitation action={revokeInvite.bind(null, invite.id)} />
                     )}
                   </li>
                 );

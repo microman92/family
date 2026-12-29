@@ -1,4 +1,5 @@
 import 'server-only';
+import { z } from 'zod';
 import { botAdmin, links, sendBotMessage } from './bot';
 import { getTelegramBotUsername } from '@/server/auth/config';
 
@@ -26,27 +27,18 @@ export async function botStatus(userId: string) {
 
 export async function notifyShopping(familyId: string, authorId: string) {
   if (!botReady()) return;
-  const admin = botAdmin();
-  const { data: members, error } = await admin
-    .from('family_members')
-    .select('user_id')
-    .eq('family_id', familyId)
-    .eq('status', 'active')
-    .in('role', ['admin', 'member'])
-    .neq('user_id', authorId);
-  if (error || !members.length) return;
-  const { data: targets } = await admin
-    .from(links)
-    .select('chat_id')
-    .in(
-      'user_id',
-      members.map((m) => m.user_id),
-    )
-    .eq('enabled', true)
-    .not('verified_at', 'is', null);
-  await Promise.all(
-    (targets ?? []).map((target) =>
+  const { data: targets, error } = await botAdmin().rpc('shopping_notification_recipients', {
+    target_family: familyId,
+    author: authorId,
+  });
+  if (error) throw new Error('Не удалось определить получателей уведомления.');
+  const recipients = z
+    .array(z.object({ chat_id: z.string().regex(/^[1-9][0-9]{0,15}$/) }))
+    .parse(targets);
+  const sent = await Promise.all(
+    recipients.map((target) =>
       sendBotMessage(target.chat_id, 'В общий список Family добавили покупку.'),
     ),
   );
+  if (sent.includes(false)) throw new Error('Не все уведомления удалось доставить.');
 }

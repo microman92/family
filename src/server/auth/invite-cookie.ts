@@ -1,11 +1,11 @@
 import 'server-only';
+import { isInvitePath } from '@/shared/lib/auth';
 import { cookies } from 'next/headers';
 
 const cookieName = 'family-invite-return';
-const invitePattern = /^\/invite\/[A-Za-z0-9_-]{32}$/;
 
 export async function rememberInvite(destination: string) {
-  if (!invitePattern.test(destination)) return false;
+  if (!isInvitePath(destination)) return false;
   const store = await cookies();
   const secure =
     process.env.NODE_ENV !== 'development' &&
@@ -23,7 +23,7 @@ export async function rememberInvite(destination: string) {
 export async function getRememberedInvite() {
   const store = await cookies();
   const value = store.get(cookieName)?.value;
-  return value && invitePattern.test(value) ? value : null;
+  return value && isInvitePath(value) ? value : null;
 }
 
 export async function clearRememberedInvite() {

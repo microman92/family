@@ -7,7 +7,7 @@ import { createAuthClient } from './client';
 import { getSupabaseConfig, getTelegramBotUsername, isTelegramInviteConfigured } from './config';
 import { createHash, randomBytes } from 'node:crypto';
 import QRCode from 'qrcode';
-import { safeAuthDestination, type InviteState } from '@/shared/lib/auth';
+import { isInvitePath, type InviteState } from '@/shared/lib/auth';
 import { beginTelegramBinding } from './telegram-bind';
 import { rememberInvite, clearRememberedInvite } from './invite-cookie';
 import { passwordLoginAdmin } from './password-login';
@@ -24,8 +24,17 @@ export async function authenticate(
   _previous: AuthState,
   form: FormData,
 ): Promise<AuthState> {
+  return authenticateWithPassword(mode, form);
+}
+
+async function authenticateWithPassword(
+  mode: 'login' | 'register' | 'reset',
+  form: FormData,
+  invitation?: string,
+): Promise<AuthState> {
   if (!getSupabaseConfig()) return { error: 'Сервис входа пока не настроен.' };
-  await clearRememberedInvite();
+  if (invitation) await rememberInvite(invitation);
+  else await clearRememberedInvite();
   let identifier = form.get('email');
   if (mode === 'login' && typeof identifier === 'string' && !identifier.includes('@')) {
     const username = identifier.trim().toLowerCase();
@@ -59,14 +68,23 @@ export async function authenticate(
     const { data, error } = await client.auth.signUp({
       email: email.data,
       password: password.data,
-      options: { emailRedirectTo: `${await authOrigin()}/auth/callback?registered=email` },
+      options: {
+        emailRedirectTo:
+          (await authOrigin()) +
+          (invitation ? '/auth/callback' : '/auth/callback?registered=email'),
+      },
     });
     if (error)
       return { error: 'Не удалось зарегистрироваться. Проверьте данные или попробуйте позже.' };
-    if (!data.session) redirect('/login?registered=check-email');
+    if (!data.session) {
+      if (invitation)
+        return { message: 'Проверьте почту и подтвердите регистрацию в этом браузере.' };
+      redirect('/login?registered=check-email');
+    }
     const { error: signOutError } = await client.auth.signOut({ scope: 'local' });
     if (signOutError)
       return { error: 'Аккаунт создан, но не удалось завершить сеанс. Попробуйте войти позже.' };
+    if (invitation) redirect('/login?next=' + encodeURIComponent(invitation));
     redirect('/login?registered=success');
   }
   const { error } = await client.auth.signInWithPassword({
@@ -74,7 +92,7 @@ export async function authenticate(
     password: password.data,
   });
   if (error) return { error: 'Не удалось войти. Проверьте логин или почту и пароль.' };
-  redirect('/onboarding');
+  redirect(invitation ?? '/onboarding');
 }
 
 export async function signInTelegram(): Promise<AuthState> {
@@ -152,26 +170,34 @@ export async function createInvite(_previous: InviteState, form: FormData): Prom
   const token = randomBytes(24).toString('base64url');
   const hash = createHash('sha256').update(token).digest('hex');
   const url = `https://t.me/${username}?start=invite_${token}`;
-  const qr = await QRCode.toDataURL(url, { errorCorrectionLevel: 'M', margin: 2, width: 240 });
-  const { error } = await client.rpc('create_family_invite', {
+  const qr = await QRCode.toDataURL(url, { errorCorrectionLevel: 'M', margin: 4, width: 240 });
+  const { data: inviteId, error } = await client.rpc('create_family_invite', {
     invite_hash: hash,
     invite_role: role,
   });
   if (error) return { error: 'Не удалось создать приглашение. Проверьте права администратора.' };
   const { revalidatePath } = await import('next/cache');
   revalidatePath('/family');
-  return { url, qr };
+  return { url, qr, inviteId };
 }
 
-export async function revokeInvite(form: FormData) {
-  const id = form.get('id');
-  if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/i.test(id))
-    throw new Error('Некорректное приглашение');
-  const { client } = await requireCurrentFamilyCapability('family.manage');
-  const { error } = await client.rpc('revoke_family_invite', { invite_id: id });
-  if (error) throw new Error('Не удалось отозвать приглашение');
-  const { revalidatePath } = await import('next/cache');
-  revalidatePath('/family');
+export async function revokeInvite(id: string): Promise<AuthState> {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return { error: 'Некорректное приглашение.' };
+  try {
+    const { client } = await requireCurrentFamilyCapability('family.manage');
+    const { error } = await client.rpc('revoke_family_invite', { invite_id: id });
+    const { revalidatePath } = await import('next/cache');
+    revalidatePath('/family');
+    if (error)
+      return {
+        error: 'Не удалось отозвать приглашение. Проверьте его статус и повторите попытку.',
+      };
+    return { message: 'Приглашение отозвано.' };
+  } catch (error) {
+    if (error instanceof AccessDeniedError)
+      return { error: 'Для отзыва приглашения нужны права администратора.' };
+    throw error;
+  }
 }
 
 export async function acceptInvite(handoff: string): Promise<AuthState> {
@@ -196,40 +222,18 @@ export async function acceptInvite(handoff: string): Promise<AuthState> {
 }
 
 export async function authenticateForInvite(
-  mode: 'login' | 'register' | 'reset',
+  mode: 'login' | 'register',
   destination: string,
-  previous: AuthState,
+  _previous: AuthState,
   form: FormData,
 ): Promise<AuthState> {
-  if (mode === 'reset') return authenticate(mode, previous, form);
-  if (!getSupabaseConfig()) return { error: 'Сервис входа пока не настроен.' };
-  const email = emailSchema.safeParse(form.get('email'));
-  const password = passwordSchema.safeParse(form.get('password'));
-  if (!email.success || !password.success) return { error: 'Проверьте email и пароль.' };
-  const client = await createAuthClient();
-  if (mode === 'register') {
-    if (!(await rememberInvite(destination)))
-      return { error: 'Ссылка приглашения недействительна.' };
-    const { data, error } = await client.auth.signUp({
-      email: email.data,
-      password: password.data,
-      options: { emailRedirectTo: `${await authOrigin()}/auth/callback` },
-    });
-    if (error)
-      return { error: 'Не удалось зарегистрироваться. Проверьте данные или попробуйте позже.' };
-    if (!data.session)
-      return { message: 'Проверьте почту и подтвердите регистрацию в этом браузере.' };
-    const { error: signOutError } = await client.auth.signOut({ scope: 'local' });
-    if (signOutError) return { error: 'Не удалось завершить регистрацию. Попробуйте позже.' };
-    redirect(`/login?next=${encodeURIComponent(safeAuthDestination(destination))}`);
-  } else {
-    const { error } = await client.auth.signInWithPassword({
-      email: email.data,
-      password: password.data,
-    });
-    if (error) return { error: 'Не удалось войти. Проверьте email и пароль.' };
-  }
-  redirect(safeAuthDestination(destination));
+  if (!isInvitePath(destination)) return { error: 'Ссылка приглашения недействительна.' };
+  return authenticateWithPassword(mode, form, destination);
+}
+
+export async function leaveInvitation() {
+  await clearRememberedInvite();
+  redirect('/onboarding');
 }
 
 export async function signInTelegramForInvite(destination: string): Promise<AuthState> {

@@ -7,6 +7,7 @@ export {
   createInvite,
   revokeInvite,
   acceptInvite,
+  leaveInvitation,
   authenticateForInvite,
   signInTelegramForInvite,
   switchAccountForInvite,

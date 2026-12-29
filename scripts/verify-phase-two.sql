@@ -307,7 +307,48 @@ begin
     raise exception 'FAIL: admin cannot read the family roster';
   end if;
 end $$;
+-- A subscription never grants family access. Only the delivery service can resolve chat IDs.
+set local role service_role;
+do $$
+declare
+  recipient uuid := current_setting('test.member')::uuid;
+  family uuid := current_setting('test.family')::uuid;
+  sender uuid := current_setting('test.admin')::uuid;
+  token text := current_setting('test.invite');
+  proof text := current_setting('test.handoff');
+  chat text := (1000000000000 + floor(random()*1000000000000)::bigint)::text;
+begin
+  if has_function_privilege('anon','public.shopping_notification_recipients(uuid,uuid)','execute')
+    or has_function_privilege('authenticated','public.shopping_notification_recipients(uuid,uuid)','execute')
+    or has_function_privilege('authenticated','private.shopping_notification_recipients(uuid,uuid)','execute')
+    or has_table_privilege('authenticated','public.telegram_notification_links','select')
+  then raise exception 'FAIL: client can access notification data'; end if;
+  if not public.begin_bot_link(recipient,token) then raise exception 'FAIL: cannot create bot link'; end if;
+  if not public.claim_bot_link(token,chat,proof) then raise exception 'FAIL: cannot claim bot link'; end if;
+  if public.confirm_bot_link(recipient,proof) <> 'ok' then raise exception 'FAIL: cannot verify bot link'; end if;
+  update public.telegram_notification_links set enabled=true where user_id=recipient;
+  if exists(select from public.shopping_notification_recipients(family,sender))
+    then raise exception 'FAIL: notification to child'; end if;
+end $$;
+set local role authenticated;
 select public.change_family_member_role((select id from public.family_members where user_id=current_setting('test.member')::uuid), 'member');
+set local role service_role;
+do $$
+declare
+  family uuid := current_setting('test.family')::uuid;
+  sender uuid := current_setting('test.admin')::uuid;
+  recipient uuid := current_setting('test.member')::uuid;
+begin
+  if (select count(*) from public.shopping_notification_recipients(family,sender)) <> 1
+    or exists(select from public.shopping_notification_recipients(family,recipient))
+    or exists(select from public.shopping_notification_recipients(family,current_setting('test.outsider')::uuid))
+    then raise exception 'FAIL: subscription or author checks'; end if;
+  update public.telegram_notification_links set enabled=false where user_id=recipient;
+  if exists(select from public.shopping_notification_recipients(family,sender))
+    then raise exception 'FAIL: opted-out member received a notification'; end if;
+  update public.telegram_notification_links set enabled=true where user_id=recipient;
+end $$;
+set local role authenticated;
 select set_config('request.jwt.claim.sub', current_setting('test.member'), true);
 do $$
 begin
@@ -343,6 +384,12 @@ begin
   if not exists (select 1 from storage.objects where bucket_id='profile-avatars' and name=current_setting('test.member') || '/security-test.webp') then
     raise exception 'FAIL: removed member cannot read own private avatar';
   end if;
+end $$;
+set local role service_role;
+do $$
+begin
+  if exists(select from public.shopping_notification_recipients(current_setting('test.family')::uuid,current_setting('test.admin')::uuid))
+    then raise exception 'FAIL: removed participant retained notifications'; end if;
 end $$;
 rollback;
 select 'PASS: grants, family/private RLS, roles, avatars, invitations and removal; fixtures rolled back' as result;

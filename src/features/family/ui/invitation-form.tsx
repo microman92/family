@@ -10,9 +10,11 @@ import styles from './invitation-form.module.scss';
 export function InvitationForm({
   action,
   enabled,
+  activeIds,
 }: {
   action: (state: InviteState, data: FormData) => Promise<InviteState>;
   enabled: boolean;
+  activeIds: string[];
 }) {
   const [state, submit, pending] = useActionState(action, {});
   const invitationInput = useRef<HTMLInputElement>(null);
@@ -48,7 +50,7 @@ export function InvitationForm({
           {state.error}
         </p>
       )}
-      {state.url && state.qr && (
+      {state.url && state.qr && state.inviteId && activeIds.includes(state.inviteId) && (
         <div className={styles.result}>
           <Image src={state.qr} alt="QR-код приглашения" width={240} height={240} unoptimized />
           <label htmlFor="invite-url">Ссылка на бота</label>
@@ -76,6 +78,22 @@ export function InvitationForm({
         </div>
       )}
     </section>
+  );
+}
+
+export function RevokeInvitation({ action }: { action: () => Promise<AuthState> }) {
+  const [state, submit, pending] = useActionState<AuthState, FormData>(action, {});
+  return (
+    <form action={submit} className={styles.confirm}>
+      <Button type="submit" variant="outline" size="sm" disabled={pending}>
+        {pending ? 'Отзываем…' : 'Отозвать'}
+      </Button>
+      {state.error && (
+        <p role="alert" className={styles.error}>
+          {state.error}
+        </p>
+      )}
+    </form>
   );
 }
 

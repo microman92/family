@@ -8,7 +8,7 @@ import {
   signInTelegramForInvite,
   createAuthClient,
 } from '@/server/auth/index.server';
-import { safeAuthDestination } from '@/shared/lib/auth';
+import { safeAuthDestination, isInvitePath } from '@/shared/lib/auth';
 import { redirect } from 'next/navigation';
 
 export const metadata = { title: 'Вход' };
@@ -25,10 +25,9 @@ export default async function Page({
       data: { user },
       error: userError,
     } = await client.auth.getUser();
-    if (!userError && user)
-      redirect(destination.startsWith('/invite/') ? destination : '/onboarding');
+    if (!userError && user) redirect(isInvitePath(destination) ? destination : '/onboarding');
   }
-  if (destination.startsWith('/invite/'))
+  if (isInvitePath(destination))
     return (
       <AccessPage
         action={authenticateForInvite.bind(null, 'login', destination)}

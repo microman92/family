@@ -7,13 +7,13 @@ import {
   signInTelegramForInvite,
   getSupabaseConfig,
 } from '@/server/auth/index.server';
-import { safeAuthDestination } from '@/shared/lib/auth';
+import { safeAuthDestination, isInvitePath } from '@/shared/lib/auth';
 
 export const metadata = { title: 'Регистрация' };
 export default async function Page({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
   const { next } = await searchParams;
   const destination = safeAuthDestination(next ?? null);
-  const invited = /^\/invite\/[A-Za-z0-9_-]{32}$/.test(destination);
+  const invited = isInvitePath(destination);
   return (
     <AccessPage
       kind="register"

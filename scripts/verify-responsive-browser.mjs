@@ -1,3 +1,4 @@
+import { verifyInvitations } from './verify-invitations.mjs';
 import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -19,7 +20,7 @@ const env = {
   FAMILY_AUTH_E2E_BUILD: '1',
   NEXT_PUBLIC_SUPABASE_URL: api,
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: process.env.ANON_KEY,
-  // Invitation creation only builds a link and QR. These fixtures never contact Telegram.
+  // Only the transport to Telegram is replaced. Auth, webhook and database run locally.
   NEXT_PUBLIC_APP_URL: 'https://family-responsive.example.test',
   SUPABASE_SECRET_KEY: process.env.SERVICE_ROLE_KEY,
   TELEGRAM_BOT_USERNAME: 'family_ui_fixture_bot',
@@ -44,6 +45,7 @@ const password = randomBytes(24).toString('base64url');
 const displayName = 'Александра-Екатерина '.repeat(5).slice(0, 100);
 const title = 'ОченьДлинноеНазваниеБезПробелов'.repeat(7).slice(0, 200);
 const failures = [];
+const invitedUserIds = [];
 let ownerId;
 let browser;
 let server;
@@ -71,8 +73,17 @@ try {
   );
   server = spawn(
     process.execPath,
-    ['node_modules/next/dist/bin/next', 'start', '--hostname', '127.0.0.1', '--port', '3110'],
-    { env, stdio: 'ignore' },
+    [
+      '--import',
+      './scripts/telegram-local-transport.mjs',
+      'node_modules/next/dist/bin/next',
+      'start',
+      '--hostname',
+      '127.0.0.1',
+      '--port',
+      '3110',
+    ],
+    { env, stdio: ['ignore', 'ignore', 'inherit', 'ipc'] },
   );
   let ready = false;
   for (let i = 0; i < 60; i++) {
@@ -549,6 +560,19 @@ try {
   if (selection !== invitationUrl.length)
     failures.push('Clipboard fallback did not select the full link');
 
+  await verifyInvitations({
+    browser,
+    owner: page,
+    client,
+    ownerId,
+    admin,
+    origin,
+    server,
+    env,
+    familyId,
+    invitationUrl,
+    invitedUserIds,
+  });
   const touchContext = await browser.newContext({
     storageState: await context.storageState(),
     isMobile: true,
@@ -685,6 +709,8 @@ try {
       { stdio: 'ignore' },
     );
     if (deletion.status !== 0) throw new Error('Failed to clean local responsive family');
+    for (const id of invitedUserIds)
+      checked(await admin.auth.admin.deleteUser(id), 'Clean local invited user');
     checked(await admin.auth.admin.deleteUser(ownerId), 'Clean local responsive user');
   }
 }

@@ -1,3 +1,4 @@
+import { invitationStatus } from '@/shared/lib/auth';
 import { SectionPage } from '@/_pages/section';
 import { FamilyPage } from '@/_pages/family';
 import {
@@ -109,7 +110,7 @@ export default async function Page() {
     <FamilyPage
       name={family.name}
       members={membersWithTitles}
-      invites={invites}
+      invites={invites.map((invite) => ({ ...invite, status: invitationStatus(invite) }))}
       isAdmin={isAdmin}
       botConfigured={isTelegramInviteConfigured()}
       createInvite={createInvite}

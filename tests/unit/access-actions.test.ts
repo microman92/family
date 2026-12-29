@@ -62,9 +62,7 @@ describe('Защита действий администратора', () => {
     const roleForm = new FormData();
     roleForm.set('role', 'admin');
     expect(await changeMemberRole(memberId, {}, roleForm)).toHaveProperty('error');
-    const revoke = new FormData();
-    revoke.set('id', memberId);
-    await expect(revokeInvite(revoke)).rejects.toThrow('Access denied');
+    expect(await revokeInvite(memberId)).toHaveProperty('error');
     expect(state.rpc).not.toHaveBeenCalled();
   });
   it('отклоняет потерявшего членство и допускает администратора', async () => {
@@ -114,16 +112,16 @@ describe('Защита действий администратора', () => {
     state.member = { role: 'admin', family_id: 'family-a' };
     const invite = new FormData();
     invite.set('role', 'member');
+    state.rpc.mockResolvedValueOnce({ data: memberId, error: null });
     const result = await createInvite({}, invite);
+    expect(result.inviteId).toBe(memberId);
     expect(result.url).toMatch(/^https:\/\/t\.me\/family_test_bot\?start=invite_[\w-]{32}$/);
     expect(result.qr).toMatch(/^data:image\/png;base64,/);
     expect(state.rpc).toHaveBeenCalledWith('create_family_invite', {
       invite_hash: expect.stringMatching(/^[a-f0-9]{64}$/),
       invite_role: 'member',
     });
-    const revoke = new FormData();
-    revoke.set('id', memberId);
-    await revokeInvite(revoke);
+    expect(await revokeInvite(memberId)).toHaveProperty('message');
     expect(state.rpc).toHaveBeenCalledWith('revoke_family_invite', { invite_id: memberId });
     const roleForm = new FormData();
     roleForm.set('role', 'member');

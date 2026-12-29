@@ -1,5 +1,6 @@
 export {
   InvitationForm,
+  RevokeInvitation,
   AcceptInvitation,
   ChildProfileForm,
   RemoveMember,
