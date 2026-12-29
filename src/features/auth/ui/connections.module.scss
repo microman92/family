@@ -1,0 +1,31 @@
+.connection {
+  display: grid;
+  gap: 14px;
+  justify-items: start;
+  min-width: 0;
+  margin-top: 14px;
+  p {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--muted-foreground);
+    overflow-wrap: anywhere;
+  }
+  p[role='alert'] {
+    color: var(--destructive);
+  }
+}
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.code {
+  display: grid;
+  width: 100%;
+  gap: 8px;
+  label {
+    font-size: 14px;
+    font-weight: 600;
+  }
+}

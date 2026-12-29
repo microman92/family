@@ -9,6 +9,10 @@ const mocks = vi.hoisted(() => ({
   revalidate: vi.fn(),
   filter: vi.fn(),
 }));
+vi.mock('@/server/telegram/notifications', () => ({
+  botReady: () => false,
+  notifyShopping: vi.fn(),
+}));
 vi.mock('next/cache', () => ({ revalidatePath: mocks.revalidate }));
 vi.mock('next/navigation', () => ({ redirect: vi.fn() }));
 vi.mock('@/server/access/index.server', () => ({

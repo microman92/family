@@ -14,7 +14,7 @@ export function isTelegramUser(user: User) {
 }
 
 export async function needsPasswordLogin(user: User) {
-  if (!isTelegramUser(user)) return false;
+  if (!isTelegramUser(user) || user.identities?.some((i) => i.provider === 'google')) return false;
   if (user.email && !internalLoginEmail(user.email)) return false;
   const admin = passwordLoginAdmin();
   const { data, error } = await admin

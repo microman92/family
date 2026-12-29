@@ -1,6 +1,7 @@
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import { NextResponse, type NextRequest } from 'next/server';
+import { codeFor, proofFor, digest, links, sendBotMessage } from '@/server/telegram/bot';
 import { z } from 'zod';
 
 export const runtime = 'nodejs';
@@ -44,6 +45,41 @@ export async function POST(request: NextRequest) {
   if (!update.success) return new NextResponse(null, { status: 200 });
   const message = update.data.message;
   if (message.from.id !== message.chat.id) return new NextResponse(null, { status: 200 });
+  const link = /^\/start(?:@[A-Za-z0-9_]+)?\s+link_([A-Za-z0-9_-]{32})$/.exec(message.text);
+  const stop = /^\/stop(?:@[A-Za-z0-9_]+)?$/.test(message.text);
+  if (link?.[1] || stop) {
+    const db = createClient(supabaseUrl, serviceKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const chat = String(message.chat.id);
+    if (stop) {
+      const { error } = await db.from(links).delete().eq('chat_id', chat);
+      if (error) return new NextResponse(null, { status: 500 });
+      return NextResponse.json({
+        method: 'sendMessage',
+        chat_id: chat,
+        text: 'Уведомления отключены. Для повторной привязки откройте настройки Family.',
+      });
+    }
+    const raw = link![1]!;
+    const code = codeFor(raw, chat, token);
+    const tokenHash = digest(raw);
+    const { data, error } = await db.rpc('claim_bot_link', {
+      digest: tokenHash,
+      chat,
+      proof: proofFor(code, tokenHash),
+    });
+    if (error) return new NextResponse(null, { status: 500 });
+    const sent = await sendBotMessage(
+      chat,
+      data
+        ? 'Код подключения Telegram к Family: ' +
+            code +
+            '. Введите его в Family там, где создали ссылку. Никому не пересылайте код. Если не запрашивали привязку, отправьте /stop.'
+        : 'Ссылка недействительна. Создайте новую в Family.',
+    );
+    return new NextResponse(null, { status: sent ? 200 : 500 });
+  }
   const invite = /^\/start(?:@[A-Za-z0-9_]+)?\s+invite_([A-Za-z0-9_-]{32})$/.exec(message.text);
   if (!invite?.[1]) return new NextResponse(null, { status: 200 });
   // A Telegram retry must preserve the link already delivered for this update.

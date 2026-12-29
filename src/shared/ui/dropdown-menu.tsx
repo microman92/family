@@ -18,7 +18,7 @@ export function DropdownMenuContent({
         data-slot="dropdown-menu-content"
         sideOffset={sideOffset}
         className={cn(
-          'z-50 max-h-[var(--radix-dropdown-menu-content-available-height)] min-w-48 max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain rounded-lg border border-border bg-popover p-1.5 text-popover-foreground shadow-md',
+          'z-50 max-h-[var(--radix-dropdown-menu-content-available-height)] min-w-48 max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain rounded-lg border border-border bg-popover p-1.5 text-popover-foreground shadow-md origin-[var(--radix-dropdown-menu-content-transform-origin)] motion-safe:data-[state=open]:animate-menu-in motion-safe:data-[state=closed]:animate-menu-out data-[state=closed]:pointer-events-none',
           className,
         )}
         {...props}

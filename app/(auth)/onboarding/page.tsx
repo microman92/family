@@ -1,10 +1,16 @@
 import { AccessPage } from '@/_pages/access';
-import { createAuthClient, createFamily, getSupabaseConfig } from '@/server/auth/index.server';
+import {
+  createAuthClient,
+  createFamily,
+  getSupabaseConfig,
+  signOut,
+} from '@/server/auth/index.server';
 import { redirect } from 'next/navigation';
 import { getRememberedInvite } from '@/server/auth/invite-cookie';
 
 export const metadata = { title: 'Создание семьи' };
 export default async function Page() {
+  let account: string | undefined;
   if (getSupabaseConfig()) {
     const client = await createAuthClient(false);
     const {
@@ -21,6 +27,16 @@ export default async function Page() {
     if (membership) redirect('/dashboard');
     const invite = await getRememberedInvite();
     if (invite) redirect(invite);
+    const username = user.user_metadata?.preferred_username;
+    account = typeof username === 'string' && username.trim() ? `@${username.trim()}` : user.email;
   }
-  return <AccessPage kind="onboarding" action={createFamily} configured={!!getSupabaseConfig()} />;
+  return (
+    <AccessPage
+      kind="onboarding"
+      action={createFamily}
+      configured={!!getSupabaseConfig()}
+      account={account}
+      switchAccount={signOut}
+    />
+  );
 }

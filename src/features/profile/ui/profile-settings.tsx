@@ -119,10 +119,7 @@ export function ProfileSettings({
       {!technicalEmail && (
         <div className={styles.security}>
           <h3>Почта и пароль</h3>
-          <p>
-            Подтверждённая почта позволяет установить пароль и восстановить доступ. Вход через
-            Telegram сохраняется.
-          </p>
+          <p>Подтверждённая почта позволяет установить пароль и восстановить доступ.</p>
           <form action={emailAction} className={styles.form}>
             <label htmlFor="profile-email">Электронная почта</label>
             <Input

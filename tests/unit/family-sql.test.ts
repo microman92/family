@@ -549,4 +549,66 @@ describe('Семейные права и приглашения в PostgreSQL', 
     );
     expect(await check('subject-member', '22222')).toBe('other');
   });
+
+  it('подтверждает только личный чат получателя, не раскрывая коды и приглашения', async () => {
+    await db.exec('reset role');
+    await db.exec(
+      await readFile('supabase/migrations/20261229182011_telegram_notification_links.sql', 'utf8'),
+    );
+    const id = '66666666-6666-4666-8666-666666666666';
+    await db.query("insert into auth.users(id,email) values($1,'bot@example.com')", [id]);
+    await asUser(users.member);
+    await db.query('select public.create_family_invite($1,$2)', [hash('bot-invite'), 'member']);
+    const handoff = hash('bot-handoff');
+    const token = hash('token'),
+      proof = hash('proof');
+    const begin = (actor: string, key: string) =>
+      db.query('select public.begin_bot_link($1,$2) as ok', [actor, key]);
+    const claim = (key: string, chat: string) =>
+      db.query('select public.claim_bot_link($1,$2,$3) as ok', [key, chat, proof]);
+    const confirm = (actor: string, value: string) =>
+      db.query('select public.confirm_bot_link($1,$2) as result', [actor, value]);
+    const inspect = () => db.query('select * from public.inspect_telegram_invite($1)', [handoff]);
+    const accept = () => db.query('select public.accept_telegram_invite($1)', [handoff]);
+    await expect(begin(id, token)).rejects.toThrow();
+    await expect(db.query('select * from public.telegram_notification_links')).rejects.toThrow();
+    await db.exec('reset role; set role service_role');
+    await db.query('select public.prepare_telegram_invite($1,$2,$3,$4,$5)', [
+      hash('bot-invite'),
+      handoff,
+      '78900',
+      '78900',
+      1003,
+    ]);
+    expect((await begin(id, token)).rows).toEqual([{ ok: true }]);
+    expect((await begin(id, hash('second'))).rows).toEqual([{ ok: false }]);
+    expect((await claim(token, '78900')).rows).toEqual([{ ok: true }]);
+    expect((await claim(token, '45678')).rows).toEqual([{ ok: false }]);
+    expect((await confirm(id, hash('wrong'))).rows).toEqual([{ result: 'invalid' }]);
+    await asUser(id);
+    expect((await inspect()).rows).toHaveLength(0);
+    await expect(accept()).rejects.toThrow();
+    await db.exec('reset role; set role service_role');
+    expect((await confirm(id, proof)).rows).toEqual([{ result: 'ok' }]);
+    expect((await claim(token, '78900')).rows).toEqual([{ ok: false }]);
+    expect(
+      (
+        await db.query(
+          'select enabled,token_hash,proof_hash from public.telegram_notification_links where user_id=$1',
+          [id],
+        )
+      ).rows,
+    ).toEqual([{ enabled: false, token_hash: null, proof_hash: null }]);
+    await begin(users.admin, hash('second'));
+    await claim(hash('second'), '78900');
+    expect((await confirm(users.admin, proof)).rows).toEqual([{ result: 'conflict' }]);
+    await begin(users.outsider, hash('third'));
+    await claim(hash('third'), '34567');
+    for (let i = 0; i < 5; i++) await confirm(users.outsider, hash('wrong'));
+    expect((await confirm(users.outsider, proof)).rows).toEqual([{ result: 'expired' }]);
+    await asUser(id);
+    expect((await inspect()).rows).toHaveLength(1);
+    await accept();
+    await expect(accept()).rejects.toThrow();
+  });
 });

@@ -20,8 +20,6 @@ export function isTelegramInviteConfigured() {
     !username ||
     !process.env.TELEGRAM_BOT_TOKEN ||
     !process.env.TELEGRAM_WEBHOOK_SECRET ||
-    !process.env.TELEGRAM_OIDC_CLIENT_ID ||
-    !process.env.TELEGRAM_OIDC_CLIENT_SECRET ||
     !process.env.SUPABASE_SECRET_KEY ||
     !publicUrl
   )

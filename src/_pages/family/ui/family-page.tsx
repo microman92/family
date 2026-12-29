@@ -5,7 +5,7 @@ import {
   MemberRoleForm,
   FamilyTitleForm,
 } from '@/features/family';
-import { Button } from '@/shared/ui';
+import { Button, PageHeading } from '@/shared/ui';
 import type { InviteState, AuthState } from '@/shared/lib/auth';
 import styles from './family-page.module.scss';
 
@@ -68,16 +68,24 @@ export function FamilyPage({
 }) {
   return (
     <div className={styles.page}>
-      <header>
-        <h1>Семья</h1>
-        <p>{name}</p>
-      </header>
+      <PageHeading title="Семья" description={name}>
+        {isAdmin && (
+          <Button asChild>
+            <a href="#family-invite">Пригласить</a>
+          </Button>
+        )}
+      </PageHeading>
       <section className={styles.panel}>
-        <h2>Участники</h2>
+        <h2>
+          Участники <span className={styles.count}>{members.length}</span>
+        </h2>
         <ul className={styles.list}>
           {members.map((member) => (
             <li key={member.member_id} className={styles.memberRow}>
               <div className={styles.memberIdentity}>
+                <span className={styles.initial} aria-hidden="true">
+                  {member.display_name.slice(0, 1).toLocaleUpperCase('ru')}
+                </span>
                 <span>{member.display_name}</span>
                 <small>{member.title ? titles[member.title] : 'Титул не выбран'}</small>
               </div>
@@ -136,8 +144,12 @@ export function FamilyPage({
           </>
         )}
       </section>
-      {isAdmin && <InvitationForm action={createInvite} enabled={botConfigured} />}
-      {isAdmin && <ChildProfileForm action={addChild} />}
+      {isAdmin && (
+        <div className={styles.management}>
+          <InvitationForm action={createInvite} enabled={botConfigured} />
+          <ChildProfileForm action={addChild} />
+        </div>
+      )}
       {isAdmin && (
         <section className={styles.panel}>
           <h2>Приглашения</h2>

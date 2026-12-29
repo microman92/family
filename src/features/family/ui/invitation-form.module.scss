@@ -1,12 +1,17 @@
+@use '../../../shared/styles/motion';
+
 .panel {
   min-width: 0;
-  padding: 24px;
+  padding: var(--panel-padding);
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: var(--panel-radius);
+  box-shadow: var(--panel-shadow);
   background: var(--card);
   h2 {
     margin: 0 0 8px;
-    font-size: 18px;
+    font-size: 19px;
+    font-weight: 650;
+    letter-spacing: -0.025em;
   }
   p {
     color: var(--muted-foreground);
@@ -126,4 +131,14 @@
   .result input {
     font-size: 16px;
   }
+}
+
+.panel {
+  scroll-margin-top: 90px;
+}
+.confirm,
+.role[open] .form,
+.copyRow [role='status'],
+.result {
+  @include motion.enter(-4px, 180ms);
 }

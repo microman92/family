@@ -1,16 +1,22 @@
+import { GoogleConnection, TelegramConnection } from '@/features/auth';
 import { ThemeSwitcher } from '@/features/theme-switcher';
-import { Badge, Icon } from '@/shared/ui';
+import { Badge, Icon, PageHeading } from '@/shared/ui';
 import { ProfileSettings } from '@/features/profile';
 import type { ComponentProps } from 'react';
 import styles from './settings-page.module.scss';
 
-export function SettingsPage({ profile }: { profile?: ComponentProps<typeof ProfileSettings> }) {
+export function SettingsPage({
+  profile,
+  google,
+  telegram,
+}: {
+  profile?: ComponentProps<typeof ProfileSettings>;
+  google?: ComponentProps<typeof GoogleConnection>;
+  telegram?: ComponentProps<typeof TelegramConnection>;
+}) {
   return (
     <div className={styles.page}>
-      <header className={styles.heading}>
-        <h1>Настройки</h1>
-        <p>Устройте всё так, как удобно вам.</p>
-      </header>
+      <PageHeading title="Настройки" />
       <section className={styles.panel} aria-labelledby="appearance-title">
         <div className={styles.panelHeader}>
           <Icon name="settings" />
@@ -19,7 +25,7 @@ export function SettingsPage({ profile }: { profile?: ComponentProps<typeof Prof
         <p>Выберите тему. Настройка сохранится в этом браузере.</p>
         <ThemeSwitcher />
       </section>
-      <section className={styles.panel} aria-labelledby="profile-title">
+      <section className={[styles.panel, styles.profile].join(' ')} aria-labelledby="profile-title">
         <div className={styles.panelHeader}>
           <Icon name="family" />
           <h2 id="profile-title">Ваш профиль</h2>
@@ -27,17 +33,21 @@ export function SettingsPage({ profile }: { profile?: ComponentProps<typeof Prof
         </div>
         {profile ? <ProfileSettings {...profile} /> : <p>Войдите, чтобы настроить свой профиль.</p>}
       </section>
+      {google && (
+        <section className={styles.panel} aria-labelledby="google-title">
+          <div className={styles.panelHeader}>
+            <h2 id="google-title">Вход через Google</h2>
+            {google.linked && <Badge>Подключён</Badge>}
+          </div>
+          <GoogleConnection {...google} />
+        </section>
+      )}
       <section className={styles.panel} aria-labelledby="telegram-title">
         <div className={styles.panelHeader}>
           <Icon name="bell" />
-          <h2 id="telegram-title">Telegram и напоминания</h2>
-          <Badge>Скоро</Badge>
+          <h2 id="telegram-title">Telegram</h2>
         </div>
-        <p>
-          Бот будет присылать напоминания в аккаунт, через который вы вошли. Для дней рождения:
-          накануне в 12:00 и 22:00, затем в сам день в 10:00 по часовому поясу события.
-        </p>
-        <p className={styles.note}>Привязка Telegram и отправка сообщений пока не подключены.</p>
+        {telegram ? <TelegramConnection {...telegram} /> : <p>Войдите, чтобы подключить бота.</p>}
       </section>
       <div className={styles.meta}>
         <span>Валюта: UZS (сум)</span>

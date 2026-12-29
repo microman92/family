@@ -32,3 +32,23 @@
 .message {
   color: var(--muted-foreground);
 }
+
+.divider {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  &::before,
+  &::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+}
+.hint {
+  font-size: 13px;
+  color: var(--muted-foreground);
+  margin: -6px 0 0;
+}

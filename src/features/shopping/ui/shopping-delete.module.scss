@@ -1,3 +1,5 @@
+@use '../../../shared/styles/motion';
+
 .confirm {
   display: grid;
   gap: 12px;
@@ -23,4 +25,7 @@
     color: inherit;
     text-decoration: underline;
   }
+}
+.confirm {
+  @include motion.enter(-4px);
 }

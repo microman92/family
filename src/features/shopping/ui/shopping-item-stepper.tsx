@@ -1,13 +1,47 @@
 'use client';
 
 import { useEffect, useRef, useState, useTransition, type FormEvent } from 'react';
-import { ArrowLeft, Check, ChevronRight, Plus } from 'lucide-react';
+import {
+  Apple,
+  ArrowLeft,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Gamepad2,
+  GraduationCap,
+  Hammer,
+  HeartPulse,
+  PawPrint,
+  Plus,
+  Shirt,
+  Sparkles,
+  SprayCan,
+} from 'lucide-react';
 import { Button, Icon } from '@/shared/ui';
 import type { AuthState } from '@/shared/lib/auth';
 import { suggestShoppingUnit } from '../model/suggest-unit';
 import styles from './shopping-item-stepper.module.scss';
 
 type Category = { value: string; name: string; icon: string };
+
+const presetIcons: Record<string, typeof Apple> = {
+  'preset:food': Apple,
+  'preset:cleaning': SprayCan,
+  'preset:clothing': Shirt,
+  'preset:hygiene': Sparkles,
+  'preset:health': HeartPulse,
+  'preset:pets': PawPrint,
+  'preset:home': Hammer,
+  'preset:education': GraduationCap,
+  'preset:leisure': Gamepad2,
+};
+
+function CategoryIcon({ item }: { item: Category }) {
+  const PresetIcon = presetIcons[item.value];
+  if (PresetIcon) return <PresetIcon size={20} aria-hidden="true" />;
+  const icon = item.icon;
+  return <Icon name={icon === 'home' || icon === 'notes' || icon === 'goal' ? icon : 'shopping'} />;
+}
 
 export function ShoppingItemStepper({
   categories,
@@ -29,6 +63,12 @@ export function ShoppingItemStepper({
   const submitting = useRef(false);
   const focusNext = useRef(false);
   const titleInput = useRef<HTMLInputElement>(null);
+  const rail = useRef<HTMLDivElement>(null);
+  function scrollCategories(direction: number) {
+    const element = rail.current;
+    if (!element) return;
+    element.scrollBy({ left: direction * element.clientWidth * 0.8 });
+  }
   const categoryHeading = useRef<HTMLHeadingElement>(null);
   const selected = categories.find((item) => item.value === category);
   const unit = manualUnit ?? suggestShoppingUnit(title, category ?? '');
@@ -72,7 +112,12 @@ export function ShoppingItemStepper({
   }
 
   return (
-    <section className={styles.stepper} aria-labelledby="new-shopping-position">
+    <section
+      id="shopping-add"
+      className={styles.stepper}
+      aria-labelledby="new-shopping-position"
+      tabIndex={-1}
+    >
       <header className={styles.header}>
         <h2 id="new-shopping-position">Новая позиция</h2>
         <ol className={styles.steps} aria-label="Шаги добавления покупки">
@@ -244,14 +289,33 @@ export function ShoppingItemStepper({
         </form>
       </div>
       <div hidden={Boolean(selected)}>
-        <h3 ref={categoryHeading} tabIndex={-1} className={styles.categoryHeading}>
-          Что будем покупать?
-        </h3>
-        <p className={styles.hint}>
-          Выберите категорию один раз, затем добавляйте в неё позиции подряд.
-        </p>
-        <p className={styles.scrollHint}>Листайте категории вправо →</p>
+        <div className={styles.railHeader}>
+          <h3 ref={categoryHeading} tabIndex={-1} className={styles.categoryHeading}>
+            Выберите категорию
+          </h3>
+          <div>
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              aria-label="Предыдущие категории"
+              onClick={() => scrollCategories(-1)}
+            >
+              <ChevronLeft aria-hidden="true" />
+            </Button>
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              aria-label="Следующие категории"
+              onClick={() => scrollCategories(1)}
+            >
+              <ChevronRight aria-hidden="true" />
+            </Button>
+          </div>
+        </div>
         <div
+          ref={rail}
           className={styles.categories}
           role="region"
           aria-label="Категории покупок"
@@ -270,14 +334,7 @@ export function ShoppingItemStepper({
               }}
             >
               <span className={styles.categoryIcon}>
-                <Icon
-                  name={
-                    (['shopping', 'home', 'notes', 'goal'].includes(item.icon)
-                      ? item.icon
-                      : 'shopping') as 'shopping' | 'home' | 'notes' | 'goal'
-                  }
-                  size={20}
-                />
+                <CategoryIcon item={item} />
               </span>
               <span>{item.name}</span>
               <ChevronRight size={16} aria-hidden="true" />

@@ -2,10 +2,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   insert: vi.fn(),
+  notify: vi.fn(async () => {}),
   read: vi.fn(),
   actor: vi.fn(),
   family: vi.fn(),
   revalidate: vi.fn(),
+}));
+vi.mock('next/server', () => ({ after: (fn: () => Promise<void>) => fn() }));
+vi.mock('@/server/telegram/notifications', () => ({
+  botReady: () => true,
+  notifyShopping: mocks.notify,
 }));
 vi.mock('next/cache', () => ({ revalidatePath: mocks.revalidate }));
 vi.mock('next/navigation', () => ({ redirect: vi.fn() }));
@@ -64,6 +70,7 @@ describe('Добавление позиции', () => {
     mocks.insert.mockResolvedValue({ error: { code: '23505' } });
     mocks.read.mockResolvedValue({ data: { ...original, planned_qty: '2.500' }, error: null });
     expect(await addShoppingPosition({}, form())).toEqual({ message: 'Позиция добавлена.' });
+    expect(mocks.notify).toHaveBeenCalledExactlyOnceWith('family', 'owner');
   });
   it('не считает другую запись успешным повтором', async () => {
     mocks.insert.mockResolvedValue({ error: { code: '23505' } });
@@ -108,6 +115,7 @@ describe('Добавление позиции', () => {
       expect.objectContaining({ family_id: null, owner_user_id: 'owner' }),
     );
     expect(mocks.family).not.toHaveBeenCalled();
+    expect(mocks.notify).not.toHaveBeenCalled();
   });
   it('возвращает ошибку базы без ложного подтверждения', async () => {
     mocks.insert.mockResolvedValue({ error: { code: '23514' } });
@@ -115,5 +123,6 @@ describe('Добавление позиции', () => {
     expect(result.error).toBeTruthy();
     expect(result.message).toBeUndefined();
     expect(mocks.revalidate).not.toHaveBeenCalled();
+    expect(mocks.notify).not.toHaveBeenCalled();
   });
 });

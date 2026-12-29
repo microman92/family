@@ -1,6 +1,9 @@
+@use '../../../shared/styles/motion';
+
 .shell {
+  --workspace-gutter: clamp(22px, 3.4vw, 54px);
   display: grid;
-  grid-template-columns: 248px minmax(0, 1fr);
+  grid-template-columns: 228px minmax(0, 1fr);
   min-height: 100dvh;
 }
 .sidebar {
@@ -11,18 +14,23 @@
   top: 0;
   height: 100dvh;
   background: var(--sidebar);
-  border-right: 1px solid var(--border);
-  padding: 30px 18px 20px;
+  border-inline-end: 1px solid var(--border);
+  padding: 20px 14px 16px;
 }
-.brand {
+.brand,
+.familyLink,
+.userButton {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin: 0 14px 35px;
   text-decoration: none;
-  font-size: 26px;
-  font-weight: 700;
-  letter-spacing: -1px;
+}
+.brand {
+  gap: 10px;
+  min-height: 44px;
+  margin: 0 8px 32px;
+  font-size: 25px;
+  font-weight: 720;
+  letter-spacing: -0.065em;
 }
 .brandIcon {
   display: grid;
@@ -34,136 +42,118 @@
   color: var(--primary-foreground);
   border-radius: 13px 13px 4px 13px;
 }
-.brandSub {
-  font-weight: 400;
+.wordmark span {
+  font-weight: 450;
   color: var(--muted-foreground);
-}
-.spaceLabel {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 12px 9px 25px;
-  font-size: 12px;
-  > span:last-child {
-    min-width: 0;
-  }
-  strong {
-    display: block;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-size: 12px;
-    font-weight: 600;
-  }
-  small {
-    display: block;
-    color: var(--muted-foreground);
-    margin-top: 2px;
-  }
-}
-.spaceAvatar {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  flex-shrink: 0;
-  background: var(--secondary);
-  border-radius: 10px;
 }
 .navigation {
   display: grid;
-  gap: 5px;
+  gap: 4px;
+  a[href='/family'] {
+    margin-top: 18px;
+    position: relative;
+    &::before {
+      content: '';
+      position: absolute;
+      inset: -11px 10px auto;
+      height: 1px;
+      background: var(--border);
+    }
+  }
 }
 .navLink,
-.active {
+.active,
+.collapse,
+.moreButton {
   display: flex;
-  gap: 12px;
+  gap: 11px;
   align-items: center;
-  min-height: 45px;
-  padding: 11px 15px;
+  min-height: 44px;
+  padding: 8px 12px;
   border-radius: 9px;
   text-decoration: none;
   font-size: 14px;
-  font-weight: 500;
+  font-weight: 550;
   touch-action: manipulation;
   > svg {
     flex-shrink: 0;
   }
 }
-.navLink {
+.navLink,
+.collapse,
+.moreButton {
   color: var(--muted-foreground);
 }
 .active {
   color: var(--primary);
   background: var(--accent);
-  font-weight: 600;
+  font-weight: 680;
 }
 .sidebarBottom {
   margin-top: auto;
-  padding-top: 30px;
+  padding-top: 18px;
 }
-.telegramNote {
-  display: flex;
-  gap: 9px;
-  padding: 17px 12px;
-  margin-bottom: 12px;
-  color: var(--muted-foreground);
-  font-size: 12px;
-  small {
-    display: block;
-    font-size: 11px;
-    margin-top: 3px;
-  }
-}
-.collapse {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  background: none;
+.collapse,
+.moreButton {
+  width: 100%;
+  background: transparent;
   border: 0;
-  color: var(--muted-foreground);
-  padding: 13px 15px;
-  font-size: 12px;
 }
 .workspace {
-  display: flex;
-  flex-direction: column;
   min-width: 0;
 }
 .topbar {
-  min-height: 72px;
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  min-height: 64px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  border-bottom: 1px solid var(--border);
-  padding: 16px 42px;
-}
-.topbarTitle {
-  display: flex;
-  align-items: center;
   gap: 14px;
-  font-size: 13px;
-  color: var(--muted-foreground);
+  border-bottom: 1px solid var(--border);
+  padding: 8px var(--workspace-gutter);
+  background: var(--card);
+}
+.familyLink {
+  gap: 10px;
+  min-height: 44px;
   min-width: 0;
+  font-size: 14px;
+  font-weight: 650;
+}
+.familyIcon,
+.userAvatar {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  background: var(--accent);
+  color: var(--primary);
+  border-radius: 11px;
+}
+.familyName,
+.userLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .topbarActions {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 7px;
   flex-shrink: 0;
 }
 .userButton {
-  display: flex;
-  align-items: center;
-  gap: 9px;
+  gap: 8px;
   border: 0;
-  background: none;
+  background: transparent;
   color: var(--foreground);
   font-size: 13px;
   min-height: 44px;
-  padding: 4px 6px;
-  border-radius: 24px;
+  padding: 4px 7px;
+  border-radius: 10px;
   touch-action: manipulation;
   &[data-state='open'] {
     background: var(--accent);
@@ -173,39 +163,27 @@
   }
 }
 .userLabel {
-  max-width: 200px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  max-width: clamp(100px, 14vw, 182px);
 }
 .userAvatar {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  flex-shrink: 0;
-  background: var(--secondary);
-  border: 1px solid var(--border);
   border-radius: 50%;
+  font-weight: 700;
+}
+.avatarImage {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
 }
 .main {
   width: 100%;
-  max-width: 1380px;
-  margin: 0 auto;
-  padding: 38px 42px;
-  flex: 1;
+  max-width: 1392px;
+  margin-inline: auto;
+  padding: clamp(25px, 3.5vw, 54px) var(--workspace-gutter) 54px;
+  scroll-margin-top: 80px;
   outline: none;
 }
-.footer {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 18px 42px;
-  color: var(--muted-foreground);
-  font-size: 12px;
-}
-.bottomNav,
-.mobileLogo {
+.bottomNav {
   display: none;
 }
 .skipLink {
@@ -220,63 +198,33 @@
   }
 }
 .compact {
-  grid-template-columns: 82px minmax(0, 1fr);
+  grid-template-columns: 76px minmax(0, 1fr);
   .sidebar {
-    padding-inline: 12px;
+    padding-inline: 11px;
   }
   .brand {
-    margin-inline: 9px;
+    margin-inline: 8px;
   }
-  .brand > span:last-child,
-  .spaceLabel,
-  .navLink span,
-  .active span,
-  .telegramNote,
-  .collapse span {
+  .sidebar :is(.wordmark, .navLink span, .active span, .collapse span) {
     display: none;
   }
-  .navLink,
-  .active {
+  .sidebar :is(.navLink, .active, .collapse) {
     justify-content: center;
-    padding-inline: 8px;
-  }
-  .collapse {
-    justify-content: center;
-    width: 100%;
+    padding-inline: 6px;
   }
 }
-@media (max-width: 1100px) {
-  .shell {
-    grid-template-columns: 215px minmax(0, 1fr);
+@media (min-width: 761px) and (max-width: 1000px) {
+  .shell:not(.compact) {
+    grid-template-columns: 192px minmax(0, 1fr);
   }
-  .main {
-    padding: 30px 26px;
-  }
-  .topbar {
-    padding-inline: 26px;
-  }
-  .tagline {
-    display: none;
-  }
-  .brand {
-    margin-inline: 4px;
-    gap: 8px;
-    font-size: 22px;
-  }
-  .brandIcon {
-    width: 34px;
-    height: 34px;
-  }
-  .userLabel {
-    max-width: 160px;
-  }
-  .compact {
-    grid-template-columns: 82px minmax(0, 1fr);
+  .sidebar {
+    padding-inline: 11px;
   }
 }
 @media (max-width: 760px) {
   .shell,
   .compact {
+    --workspace-gutter: 17px;
     display: block;
   }
   .sidebar {
@@ -284,103 +232,120 @@
   }
   .workspace {
     min-height: 100dvh;
-    padding-bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(66px + env(safe-area-inset-bottom, 0px));
   }
   .topbar {
-    min-height: 68px;
-    padding: 12px 20px;
-    padding-top: max(12px, env(safe-area-inset-top, 0px));
-    padding-left: max(20px, env(safe-area-inset-left, 0px));
-    padding-right: max(20px, env(safe-area-inset-right, 0px));
+    min-height: 58px;
+    padding-top: max(6px, env(safe-area-inset-top, 0px));
+    padding-inline: max(var(--workspace-gutter), env(safe-area-inset-left, 0px))
+      max(var(--workspace-gutter), env(safe-area-inset-right, 0px));
   }
-  .topbarTitle {
-    gap: 9px;
-  }
-  .topbarActions {
-    gap: 8px;
-  }
-  .mobileLogo {
-    display: inline-flex;
-    color: var(--primary);
-  }
-  .userLabel {
+  .userLabel,
+  .userChevron {
     display: none;
   }
-  .main {
-    padding: 26px 20px;
-    padding-left: max(20px, env(safe-area-inset-left, 0px));
-    padding-right: max(20px, env(safe-area-inset-right, 0px));
-    :is(input, select, textarea, button, summary, a) {
-      scroll-margin-block: 100px;
-    }
+  .userButton {
+    padding-inline: 5px;
   }
-  .footer {
-    padding: 16px 20px;
+  .main {
+    padding-inline: max(var(--workspace-gutter), env(safe-area-inset-left, 0px))
+      max(var(--workspace-gutter), env(safe-area-inset-right, 0px));
+    :is(input, select, textarea, button, summary, a) {
+      scroll-margin-block: 86px;
+    }
   }
   .bottomNav {
-    display: flex;
-    justify-content: space-around;
     position: fixed;
     bottom: 0;
-    left: 0;
-    right: 0;
+    inset-inline: 0;
     z-index: 30;
-    padding: 8px 8px max(8px, env(safe-area-inset-bottom));
-    padding-left: max(8px, env(safe-area-inset-left, 0px));
-    padding-right: max(8px, env(safe-area-inset-right, 0px));
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    padding: 6px 8px max(7px, env(safe-area-inset-bottom, 0px));
+    padding-inline: max(8px, env(safe-area-inset-left, 0px))
+      max(8px, env(safe-area-inset-right, 0px));
     background: var(--card);
     border-top: 1px solid var(--border);
-    .navLink,
-    .active,
-    .moreButton {
-      display: flex;
+    :is(.navLink, .active, .moreButton) {
       flex-direction: column;
-      gap: 3px;
-      align-items: center;
+      gap: 2px;
       justify-content: center;
-      min-width: 60px;
       min-height: 49px;
-      padding: 5px 8px;
-      border-radius: 8px;
+      min-width: 0;
+      padding: 5px 3px;
       font-size: 12px;
-      touch-action: manipulation;
-      &:active:not(:focus-visible) {
-        background: var(--accent);
-        color: var(--primary);
-      }
     }
-  }
-  .moreButton {
-    border: 0;
-    background: transparent;
-    color: var(--muted-foreground);
-  }
-}
-@media (max-width: 360px) {
-  .main {
-    padding-left: max(14px, env(safe-area-inset-left, 0px));
-    padding-right: max(14px, env(safe-area-inset-right, 0px));
-  }
-  .topbar {
-    padding-inline: 14px;
-  }
-  .footer span:last-child {
-    display: none;
+    .moreButton:is([data-current], [data-state='open']) {
+      color: var(--primary);
+      background: var(--accent);
+    }
   }
 }
 @media (hover: hover) and (pointer: fine) {
-  .navLink:hover {
-    background: var(--muted);
+  .navLink:hover,
+  .collapse:hover,
+  .userButton:hover {
+    background: var(--secondary);
     color: var(--foreground);
   }
-  .userButton:hover,
-  .collapse:hover {
-    background: var(--secondary);
+}
+
+.main > :where(div, section, article) {
+  @include motion.enter;
+}
+.navLink,
+.active,
+.collapse,
+.moreButton,
+.userButton,
+.familyLink {
+  @include motion.press;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .userChevron,
+  .moreButton > svg {
+    transition: transform 180ms var(--ease-out);
+  }
+  .moreButton[data-state='open'] > svg {
+    transform: rotate(90deg);
+  }
+  .active > svg {
+    @include motion.enter(3px);
+  }
+  .sidebar .wordmark,
+  .sidebar :is(.navLink, .active, .collapse) > span {
+    @include motion.enter(3px);
   }
 }
-.avatarImage {
-  width: 100%;
-  height: 100%;
-  border-radius: 50%;
-  object-fit: cover;
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .navLink > svg,
+  .collapse > svg,
+  .familyIcon,
+  .brandIcon,
+  .topbarActions > a > svg {
+    transition: transform 180ms var(--ease-out);
+  }
+  .sidebar .navLink:hover > svg {
+    transform: translateX(2px);
+  }
+  .sidebarBottom .navLink:hover > svg {
+    transform: rotate(28deg);
+  }
+  .collapse:hover > svg {
+    transform: translateX(-2px);
+  }
+  .compact .collapse:hover > svg {
+    transform: translateX(2px);
+  }
+  .brand:hover .brandIcon {
+    transform: rotate(-7deg);
+  }
+  .familyLink:hover .familyIcon {
+    transform: translateY(-2px);
+  }
+  .topbarActions > a:hover > svg {
+    transform-origin: top;
+    transform: rotate(-14deg);
+  }
 }

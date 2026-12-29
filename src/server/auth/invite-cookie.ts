@@ -7,7 +7,9 @@ const invitePattern = /^\/invite\/[A-Za-z0-9_-]{32}$/;
 export async function rememberInvite(destination: string) {
   if (!invitePattern.test(destination)) return false;
   const store = await cookies();
-  const secure = (process.env.NEXT_PUBLIC_APP_URL || '').startsWith('https://');
+  const secure =
+    process.env.NODE_ENV !== 'development' &&
+    (process.env.NEXT_PUBLIC_APP_URL || '').startsWith('https://');
   store.set(cookieName, destination, {
     httpOnly: true,
     secure,

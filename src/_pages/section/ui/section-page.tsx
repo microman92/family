@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { sections, type SectionId } from '@/shared/config';
-import { Button } from '@/shared/ui';
+import { Button, PageHeading } from '@/shared/ui';
 import { PageState } from '@/shared/ui/page-state';
 import styles from './section-page.module.scss';
 
@@ -20,10 +20,7 @@ export function SectionPage({ section }: { section: SectionId }) {
   );
   return (
     <div className={styles.page}>
-      <header className={styles.heading}>
-        <h1>{info.title}</h1>
-        <p>{info.description}</p>
-      </header>
+      <PageHeading title={info.title} />
       {isFinance && (
         <nav className={styles.tabs} aria-label="Разделы финансов">
           {financeLinks.map(([href, label]) => (
@@ -46,7 +43,11 @@ export function SectionPage({ section }: { section: SectionId }) {
           ))}
         </nav>
       )}
-      <PageState title={info.emptyTitle} description={info.emptyText} icon={info.icon}>
+      <PageState
+        title={section === 'family' ? info.emptyTitle : 'Раздел в разработке'}
+        description={info.emptyText}
+        icon={info.icon}
+      >
         {section === 'family' ? (
           <Button asChild>
             <Link href="/login">О способах входа</Link>
@@ -57,7 +58,6 @@ export function SectionPage({ section }: { section: SectionId }) {
           </Button>
         )}
       </PageState>
-      <p className={styles.notice}>{info.phase}</p>
     </div>
   );
 }

@@ -1,3 +1,6 @@
+import { TelegramConnection } from '@/features/auth';
+import { manageBot } from '@/server/telegram/actions';
+import { botStatus } from '@/server/telegram/notifications';
 import { AccessPage } from '@/_pages/access';
 import { AcceptInvitation } from '@/features/family';
 import {
@@ -93,11 +96,12 @@ export default async function Page({
             : (user.email ?? 'аккаунт без Telegram-ника')}
           .
         </p>
-        <p>
-          Подтвердите Telegram-аккаунт, в котором вы открыли приглашение. Если ссылка истекла,
-          попросите новую.
-        </p>
-        <AcceptInvitation action={confirmTelegramIdentity.bind(null, token)} confirmIdentity />
+        <TelegramConnection status={await botStatus(user.id)} action={manageBot} invite />
+        {user.identities?.some((i) => i.provider === 'custom:telegram') &&
+          process.env.TELEGRAM_OIDC_CLIENT_ID &&
+          process.env.TELEGRAM_OIDC_CLIENT_SECRET && (
+            <AcceptInvitation action={confirmTelegramIdentity.bind(null, token)} confirmIdentity />
+          )}
         <AcceptInvitation
           action={switchAccountForInvite.bind(null, token)}
           label="Сменить аккаунт"

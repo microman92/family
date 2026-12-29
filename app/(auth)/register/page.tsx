@@ -1,3 +1,4 @@
+import { signInGoogle } from '@/server/auth/google';
 import { AccessPage } from '@/_pages/access';
 import {
   authenticate,
@@ -21,6 +22,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ n
           ? authenticateForInvite.bind(null, 'register', destination)
           : authenticate.bind(null, 'register')
       }
+      google={signInGoogle.bind(null, invited ? destination : undefined)}
       telegram={invited ? signInTelegramForInvite.bind(null, destination) : signInTelegram}
       inviteDestination={invited ? destination : undefined}
       configured={!!getSupabaseConfig()}

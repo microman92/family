@@ -1,3 +1,4 @@
+import { signInGoogle } from '@/server/auth/google';
 import { AccessPage } from '@/_pages/access';
 import {
   authenticate,
@@ -31,6 +32,7 @@ export default async function Page({
     return (
       <AccessPage
         action={authenticateForInvite.bind(null, 'login', destination)}
+        google={signInGoogle.bind(null, destination)}
         telegram={signInTelegramForInvite.bind(null, destination)}
         inviteDestination={destination}
         configured={!!getSupabaseConfig()}
@@ -44,6 +46,7 @@ export default async function Page({
   return (
     <AccessPage
       action={authenticate.bind(null, 'login')}
+      google={signInGoogle.bind(null, undefined)}
       telegram={signInTelegram}
       configured={!!getSupabaseConfig()}
       notice={

@@ -25,3 +25,5 @@ export function safeAuthDestination(value: string | null): string {
     return '/dashboard';
   return value;
 }
+export type BotState = AuthState & { url?: string; pending?: boolean };
+export type BotStatus = 'idle' | 'pending' | 'linked' | 'enabled' | 'unavailable';

@@ -9,3 +9,5 @@ export {
   DropdownMenuContent,
   DropdownMenuItem,
 } from './dropdown-menu';
+export { PageHeading } from './page-heading/page-heading';
+export { HomeScene } from './home-scene/home-scene';

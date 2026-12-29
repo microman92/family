@@ -1,6 +1,7 @@
 'use client';
 
-import { useActionState } from 'react';
+import { useActionState, useState } from 'react';
+import { useFormStatus } from 'react-dom';
 import { Send } from 'lucide-react';
 import { Button, Input } from '@/shared/ui';
 import type { AuthState } from '@/shared/lib/auth';
@@ -8,28 +9,60 @@ import styles from './auth-form.module.scss';
 
 type Action = (state: AuthState, data: FormData) => Promise<AuthState>;
 
+function SwitchAccountButton({ disabled }: { disabled: boolean }) {
+  const { pending } = useFormStatus();
+  return (
+    <Button type="submit" variant="outline" className="w-full" disabled={disabled || pending}>
+      {pending ? 'Выходим…' : 'Сменить аккаунт'}
+    </Button>
+  );
+}
+
 export function AuthForm({
   mode,
   action,
+  google,
   telegram,
   configured,
-  telegramOnly = false,
+  invited = false,
+  switchAccount,
 }: {
   mode: 'login' | 'register' | 'reset' | 'update' | 'onboarding';
   action: Action;
+  google?: Action;
   telegram?: Action;
   configured: boolean;
-  telegramOnly?: boolean;
+  invited?: boolean;
+  switchAccount?: () => Promise<void>;
 }) {
+  const [missingName, setMissingName] = useState(false);
   const [state, dispatch, pending] = useActionState(action, {});
+  const [googleState, googleDispatch, googlePending] = useActionState(google ?? action, {});
   const [telegramState, telegramDispatch, telegramPending] = useActionState(telegram ?? action, {});
   const email = mode === 'login' || mode === 'register' || mode === 'reset';
   const password = mode === 'login' || mode === 'register' || mode === 'update';
   return (
     <div className={styles.wrapper}>
+      {google && (
+        <form action={googleDispatch}>
+          <Button type="submit" disabled={!configured || googlePending} className="w-full">
+            {googlePending ? 'Переходим в Google…' : 'Войти через Google'}
+          </Button>
+          {googleState.error && (
+            <p role="alert" className={styles.error}>
+              {googleState.error}
+            </p>
+          )}
+        </form>
+      )}
       {telegram && (
         <form action={telegramDispatch}>
-          <Button type="submit" disabled={!configured || telegramPending} className="w-full">
+          <Button
+            type="submit"
+            variant="outline"
+            disabled={!configured || telegramPending}
+            className="w-full"
+          >
             <Send aria-hidden="true" />
             {telegramPending ? 'Переходим в Telegram…' : 'Войти через Telegram'}
           </Button>
@@ -40,7 +73,13 @@ export function AuthForm({
           )}
         </form>
       )}
-      {!telegramOnly && (
+      {google && !invited && (
+        <p className={styles.hint}>
+          Уже создавали семью через Telegram? Войдите как раньше и подключите Google в настройках.
+        </p>
+      )}
+      {telegram && !invited && <div className={styles.divider}>или</div>}
+      {!invited && (
         <form action={dispatch} className={styles.form}>
           {email && (
             <div className={styles.field}>
@@ -71,7 +110,7 @@ export function AuthForm({
                 required
                 disabled={!configured || pending}
               />
-              <small>Не менее 8 символов.</small>
+              {mode !== 'login' && <small>Не менее 8 символов.</small>}
             </div>
           )}
           {mode === 'onboarding' && (
@@ -81,10 +120,25 @@ export function AuthForm({
                 id="name"
                 name="name"
                 autoComplete="organization"
+                placeholder="Например, Ивановы"
                 required
+                pattern={String.raw`.*\S.*`}
+                aria-invalid={missingName}
+                aria-describedby={missingName ? 'name-error' : undefined}
+                onInvalid={(event) => {
+                  event.preventDefault();
+                  setMissingName(true);
+                  event.currentTarget.focus();
+                }}
+                onInput={(event) => setMissingName(!event.currentTarget.value.trim())}
                 maxLength={100}
                 disabled={!configured || pending}
               />
+              {missingName && (
+                <p id="name-error" className={styles.error} role="alert">
+                  Введите название семьи.
+                </p>
+              )}
             </div>
           )}
           {state.error && (
@@ -117,6 +171,11 @@ export function AuthForm({
                   onboarding: 'Создать семью',
                 }[mode]}
           </Button>
+        </form>
+      )}
+      {mode === 'onboarding' && configured && switchAccount && (
+        <form action={switchAccount}>
+          <SwitchAccountButton disabled={pending} />
         </form>
       )}
     </div>

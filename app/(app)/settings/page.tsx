@@ -11,8 +11,16 @@ import { redirect } from 'next/navigation';
 import { changePasswordLogin } from '@/server/auth/password-actions';
 import { internalLoginEmail, isTelegramUser } from '@/server/auth/password-login';
 
+import { linkGoogle } from '@/server/auth/google';
+import { manageBot } from '@/server/telegram/actions';
+import { botStatus } from '@/server/telegram/notifications';
+
 export const metadata = { title: 'Настройки' };
-export default async function Page() {
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<{ google?: string }>;
+}) {
   if (!getSupabaseConfig()) return <SettingsPage />;
   const client = await createAuthClient(false);
   const {
@@ -42,6 +50,12 @@ export default async function Page() {
   }
   return (
     <SettingsPage
+      google={{
+        linked: !!user.identities?.some((i) => i.provider === 'google'),
+        failed: (await searchParams).google === 'failed',
+        connect: linkGoogle,
+      }}
+      telegram={{ status: await botStatus(user.id), action: manageBot }}
       profile={{
         name: profile.display_name,
         avatarUrl,

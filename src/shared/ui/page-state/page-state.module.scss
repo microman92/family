@@ -6,10 +6,12 @@
   min-height: 360px;
   padding: 44px 24px;
   border: 1px solid var(--border);
-  border-radius: 16px;
+  border-radius: var(--panel-radius);
+  box-shadow: var(--panel-shadow);
   background: var(--card);
   h2 {
     font-size: 22px;
+    font-weight: 650;
     letter-spacing: -0.5px;
     margin: 22px 0 8px;
     line-height: 1.3;

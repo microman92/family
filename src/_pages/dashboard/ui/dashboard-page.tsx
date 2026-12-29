@@ -1,103 +1,111 @@
 import Link from 'next/link';
-import { ArrowUpRight } from 'lucide-react';
-import { Badge, Button, Icon } from '@/shared/ui';
+import { ArrowUpRight, ChevronRight, Plus } from 'lucide-react';
+import { Button, HomeScene, Icon, PageHeading } from '@/shared/ui';
 import styles from './dashboard-page.module.scss';
 
-const areas = [
-  { href: '/shopping', title: 'Покупки', description: 'Что нужно для дома', icon: 'shopping' },
-  { href: '/tasks', title: 'Задачи', description: 'Заботы на каждый день', icon: 'tasks' },
-  { href: '/calendar', title: 'Календарь', description: 'Даты, которые важны', icon: 'calendar' },
-  { href: '/finance', title: 'Финансы', description: 'Общие планы и деньги', icon: 'wallet' },
+type ShoppingPreviewItem = {
+  id: string;
+  title: string;
+  planned_qty: string | number;
+  unit: string;
+};
+
+const shortcuts = [
+  { href: '/family', label: 'Семья', description: 'Участники семьи', icon: 'family' },
+  { href: '/settings', label: 'Настройки', description: 'Профиль и оформление', icon: 'settings' },
 ] as const;
 
-export function DashboardPage() {
+const planning = [
+  { href: '/calendar', label: 'Календарь', icon: 'calendar' },
+  { href: '/tasks', label: 'Задачи', icon: 'tasks' },
+  { href: '/notes', label: 'Заметки', icon: 'notes' },
+] as const;
+
+export function DashboardPage({
+  recentShopping,
+}: {
+  recentShopping?: ShoppingPreviewItem[] | null;
+}) {
   return (
     <div className={styles.page}>
-      <div className={styles.heading}>
-        <div>
-          <h1>Главная</h1>
-          <p>Покупки, планы и домашние дела.</p>
-        </div>
-        <Badge>Семейное пространство</Badge>
-      </div>
-      <section className={styles.welcome} aria-labelledby="welcome-title">
-        <div className={styles.welcomeText}>
-          <h2 id="welcome-title">Семейные дела под рукой</h2>
-          <p>Соберите покупки, задачи и важные даты в одном пространстве для близких.</p>
-          <Button asChild>
-            <Link href="/family">
-              Открыть семью
-              <ArrowUpRight />
+      <PageHeading title="Главная" />
+      <div className={styles.overview}>
+        <section className={styles.shopping} aria-labelledby="dashboard-shopping-title">
+          <div className={styles.shoppingHeader}>
+            <div className={styles.shoppingIcon}>
+              <Icon name="shopping" size={24} />
+            </div>
+            <div className={styles.shoppingHeading}>
+              <h2 id="dashboard-shopping-title">Покупки</h2>
+              <p>
+                {recentShopping === undefined
+                  ? 'Список покупок'
+                  : 'Недавно добавили в общий список'}
+              </p>
+            </div>
+          </div>
+          {recentShopping?.length ? (
+            <ul className={styles.items}>
+              {recentShopping.map((item) => (
+                <li key={item.id}>
+                  <span className={styles.itemName}>{item.title}</span>
+                  <span className={styles.quantity}>
+                    {item.planned_qty} {item.unit}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className={styles.empty}>
+              {recentShopping === undefined
+                ? 'Откройте список, чтобы спланировать покупки.'
+                : recentShopping === null
+                  ? 'Не удалось загрузить покупки.'
+                  : 'В общем списке пока нет покупок.'}
+            </p>
+          )}
+          <div className={styles.actions}>
+            <Button asChild>
+              <Link href="/shopping#shopping-add">
+                <Plus aria-hidden="true" />
+                Добавить покупку
+              </Link>
+            </Button>
+            <Link className={styles.textLink} href="/shopping">
+              Открыть список
+              <ArrowUpRight size={16} aria-hidden="true" />
             </Link>
-          </Button>
-        </div>
-        <div className={styles.homeDrawing} aria-hidden="true">
-          <Icon name="home" size={96} />
-        </div>
-      </section>
-      <section aria-labelledby="areas-title">
-        <div className={styles.sectionHeading}>
-          <h2 id="areas-title">Быстрый переход</h2>
-        </div>
-        <div className={styles.areas}>
-          {areas.map(({ href, title, description, icon }) => (
-            <Link href={href} key={href} className={styles.area}>
-              <div className={styles.areaIcon}>
-                <Icon name={icon} size={24} />
+          </div>
+        </section>
+        <section className={styles.household} aria-labelledby="dashboard-household-title">
+          <HomeScene variant="breakfast" className={styles.scene} />
+          <h2 id="dashboard-household-title">Дом и семья</h2>
+          {shortcuts.map(({ href, label, description, icon }) => (
+            <Link href={href} key={href}>
+              <span className={styles.shortcutIcon}>
+                <Icon name={icon} size={21} />
+              </span>
+              <div>
+                <strong>{label}</strong>
+                <span>{description}</span>
               </div>
-              <h3>{title}</h3>
-              <p>{description}</p>
-              <ArrowUpRight className={styles.areaArrow} size={17} aria-hidden="true" />
+              <ChevronRight size={18} aria-hidden="true" />
+            </Link>
+          ))}
+        </section>
+      </div>
+      <section className={styles.planning} aria-labelledby="dashboard-planning-title">
+        <h2 id="dashboard-planning-title">Планы и дела</h2>
+        <div className={styles.planningLinks}>
+          {planning.map(({ href, label, icon }) => (
+            <Link href={href} key={href}>
+              <Icon name={icon} size={19} />
+              <span>{label}</span>
+              <ChevronRight size={16} aria-hidden="true" />
             </Link>
           ))}
         </div>
       </section>
-      <div className={styles.lowerGrid}>
-        <section className={styles.today} aria-labelledby="today-title">
-          <div className={styles.sectionHeading}>
-            <h2 id="today-title">На ближайшее время</h2>
-            <Icon name="calendar" size={18} />
-          </div>
-          <div className={styles.emptyAgenda}>
-            <Icon name="calendar" size={33} />
-            <h3>Пока нет событий</h3>
-            <p>
-              Когда календарь будет подключён, здесь появятся семейные события, задачи и ближайшие
-              платежи.
-            </p>
-            <Link href="/calendar">
-              Перейти в календарь
-              <ArrowUpRight size={15} aria-hidden="true" />
-            </Link>
-          </div>
-        </section>
-        <section className={styles.startPanel} aria-labelledby="start-title">
-          <span className={styles.startIcon}>
-            <Icon name="family" size={25} />
-          </span>
-          <h2 id="start-title">Первые шаги вместе</h2>
-          <p>
-            Мы готовим место для ваших общих дел. Сейчас можно познакомиться с разделами и выбрать
-            удобную тему.
-          </p>
-          <ol>
-            <li>
-              <span>Сейчас</span>
-              <strong>Выберите оформление</strong>
-              <Link href="/settings">
-                Светлая, тёмная или как в системе
-                <ArrowUpRight size={14} aria-hidden="true" />
-              </Link>
-            </li>
-            <li>
-              <span>Семья</span>
-              <strong>Пригласите близких</strong>
-              <p>Через Telegram, ссылку или QR-код</p>
-            </li>
-          </ol>
-        </section>
-      </div>
-      <p className={styles.phaseNote}>Возможности разделов подключаются поэтапно.</p>
     </div>
   );
 }

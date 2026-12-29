@@ -1,5 +1,6 @@
 'use server';
 
+import { authOrigin } from './origin';
 import { redirect } from 'next/navigation';
 import { emailSchema, familyNameSchema, passwordSchema, type AuthState } from '@/shared/lib/auth';
 import { createAuthClient } from './client';
@@ -17,10 +18,6 @@ import {
   requireCurrentFamilyCapability,
   requireFamilyMember,
 } from '@/server/access/index.server';
-
-function appUrl() {
-  return new URL(process.env.NEXT_PUBLIC_APP_URL || 'http://127.0.0.1:3000').origin;
-}
 
 export async function authenticate(
   mode: 'login' | 'register' | 'reset',
@@ -50,7 +47,7 @@ export async function authenticate(
   const client = await createAuthClient();
   if (mode === 'reset') {
     const { error } = await client.auth.resetPasswordForEmail(email.data, {
-      redirectTo: `${appUrl()}/auth/callback?next=/update-password`,
+      redirectTo: `${await authOrigin()}/auth/callback?next=/update-password`,
     });
     return error
       ? { error: 'Не удалось отправить письмо. Попробуйте позже.' }
@@ -62,7 +59,7 @@ export async function authenticate(
     const { data, error } = await client.auth.signUp({
       email: email.data,
       password: password.data,
-      options: { emailRedirectTo: `${appUrl()}/auth/callback?registered=email` },
+      options: { emailRedirectTo: `${await authOrigin()}/auth/callback?registered=email` },
     });
     if (error)
       return { error: 'Не удалось зарегистрироваться. Проверьте данные или попробуйте позже.' };
@@ -86,7 +83,7 @@ export async function signInTelegram(): Promise<AuthState> {
   const client = await createAuthClient();
   const { data, error } = await client.auth.signInWithOAuth({
     provider: 'custom:telegram',
-    options: { redirectTo: `${appUrl()}/auth/callback` },
+    options: { redirectTo: `${await authOrigin()}/auth/callback` },
   });
   if (error || !data.url)
     return { error: 'Вход через Telegram пока недоступен. Попробуйте позже.' };
@@ -184,7 +181,7 @@ export async function acceptInvite(handoff: string): Promise<AuthState> {
     data: { user },
     error: userError,
   } = await client.auth.getUser();
-  if (userError || !user) return { error: 'Войдите через Telegram и откройте ссылку снова.' };
+  if (userError || !user) return { error: 'Войдите в Family и откройте ссылку снова.' };
   const hash = createHash('sha256').update(handoff).digest('hex');
   const { error } = await client.rpc('accept_telegram_invite', { handoff_hash: hash });
   if (error)
@@ -216,7 +213,7 @@ export async function authenticateForInvite(
     const { data, error } = await client.auth.signUp({
       email: email.data,
       password: password.data,
-      options: { emailRedirectTo: `${appUrl()}/auth/callback` },
+      options: { emailRedirectTo: `${await authOrigin()}/auth/callback` },
     });
     if (error)
       return { error: 'Не удалось зарегистрироваться. Проверьте данные или попробуйте позже.' };
@@ -241,7 +238,7 @@ export async function signInTelegramForInvite(destination: string): Promise<Auth
   const client = await createAuthClient();
   const { data, error } = await client.auth.signInWithOAuth({
     provider: 'custom:telegram',
-    options: { redirectTo: new URL('/auth/callback', appUrl()).toString() },
+    options: { redirectTo: new URL('/auth/callback', await authOrigin()).toString() },
   });
   if (error || !data.url)
     return { error: 'Вход через Telegram пока недоступен. Попробуйте позже.' };
@@ -253,7 +250,9 @@ export async function switchAccountForInvite(handoff: string): Promise<AuthState
   const client = await createAuthClient();
   const { error } = await client.auth.signOut({ scope: 'local' });
   if (error) return { error: 'Не удалось завершить вход. Попробуйте ещё раз.' };
-  return signInTelegramForInvite(`/invite/${handoff}`);
+  const destination = `/invite/${handoff}`;
+  await rememberInvite(destination);
+  redirect('/login?next=' + encodeURIComponent(destination));
 }
 
 export async function addChild(_previous: AuthState, form: FormData): Promise<AuthState> {

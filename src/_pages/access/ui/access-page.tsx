@@ -1,3 +1,4 @@
+import { HomeScene } from '@/shared/ui';
 import Link from 'next/link';
 import { Leaf } from 'lucide-react';
 import { AuthForm } from '@/features/auth';
@@ -24,7 +25,7 @@ export function AccessHelp({ inviteDestination }: { inviteDestination?: string }
         <section>
           <h2>Создать семью</h2>
           <p>
-            Войдите через Telegram или зарегистрируйтесь по почте. Укажите название семьи, а затем
+            Войдите через Google или зарегистрируйтесь по почте. Укажите название семьи, а затем
             пригласите близких по ссылке или QR-коду.
           </p>
         </section>
@@ -32,7 +33,7 @@ export function AccessHelp({ inviteDestination }: { inviteDestination?: string }
           <h2>Присоединиться к семье</h2>
           <p>
             Получите ссылку или QR-код от близкого. Откройте бота, перейдите по его ссылке, войдите
-            через свой Telegram и примите приглашение.
+            в Family и подтвердите свой Telegram перед вступлением.
           </p>
         </section>
       </div>
@@ -41,7 +42,10 @@ export function AccessHelp({ inviteDestination }: { inviteDestination?: string }
 }
 export function AccessPage({
   kind = 'login',
+  account,
+  switchAccount,
   action,
+  google,
   telegram,
   configured = false,
   children,
@@ -50,7 +54,10 @@ export function AccessPage({
   inviteDestination,
 }: {
   kind?: keyof typeof titles;
+  account?: string;
+  switchAccount?: () => Promise<void>;
   action?: Action;
+  google?: Action;
   telegram?: Action;
   configured?: boolean;
   children?: React.ReactNode;
@@ -58,79 +65,112 @@ export function AccessPage({
   notice?: string;
   inviteDestination?: string;
 }) {
+  const brand = (
+    <>
+      <Leaf size={25} aria-hidden="true" />
+      Family Space
+    </>
+  );
   return (
     <main className={styles.page}>
-      <Link href="/dashboard" className={styles.logo}>
-        <Leaf size={25} aria-hidden="true" />
-        Family Space
-      </Link>
-      <section className={styles.card} aria-labelledby="access-title">
-        <h1 id="access-title">
-          {kind === 'register' && inviteDestination ? 'Вход по приглашению' : titles[kind]}
-        </h1>
-        <p>
-          {
+      <HomeScene variant="garden" className={styles.scene} />
+      <div className={styles.content}>
+        {kind === 'onboarding' ? (
+          <span className={styles.logo}>{brand}</span>
+        ) : (
+          <Link href="/dashboard" className={styles.logo}>
+            {brand}
+          </Link>
+        )}
+        <section className={styles.card} aria-labelledby="access-title">
+          <h1 id="access-title">
+            {kind === 'register' && inviteDestination ? 'Вход по приглашению' : titles[kind]}
+          </h1>
+          <p>
             {
-              login: inviteDestination
-                ? 'Войдите через Telegram, чтобы принять приглашение в семью.'
-                : 'Войдите в своё семейное пространство.',
-              register: inviteDestination
-                ? 'Войдите через Telegram, чтобы принять приглашение в семью.'
-                : 'Зарегистрируйте личный аккаунт, затем создайте новую семью.',
-              reset: 'Укажите почту, чтобы получить ссылку для восстановления.',
-              update: 'Введите новый пароль для своего аккаунта.',
-              onboarding: 'Создайте пространство для семьи.',
-              invite: 'Подтвердите приглашение после входа.',
-              help: 'Выберите подходящий способ начать работу.',
-              credentials: 'В следующий раз можно войти по логину и паролю.',
-            }[kind]
-          }
-        </p>
-        {error && <p role="alert">{error}</p>}
-        {notice && <p role="status">{notice}</p>}
-        {action && kind !== 'invite' && kind !== 'help' && kind !== 'credentials' && (
-          <AuthForm
-            mode={kind}
-            action={action}
-            telegram={telegram}
-            configured={configured}
-            telegramOnly={!!inviteDestination}
-          />
-        )}
-        {children}
-        <nav className={styles.links} aria-label="Способы входа">
-          <Link
-            href={
-              inviteDestination ? `/login?next=${encodeURIComponent(inviteDestination)}` : '/login'
+              {
+                login: inviteDestination
+                  ? 'Войдите в Family, затем подтвердите приглашение через бота.'
+                  : 'Войдите в своё семейное пространство.',
+                register: inviteDestination
+                  ? 'Войдите в Family, затем подтвердите приглашение через бота.'
+                  : 'Зарегистрируйте личный аккаунт, затем создайте новую семью.',
+                reset: 'Укажите почту, чтобы получить ссылку для восстановления.',
+                update: 'Введите новый пароль для своего аккаунта.',
+                onboarding: (
+                  <>
+                    Вы уже вошли
+                    {account && (
+                      <>
+                        {' '}
+                        как <strong className={styles.account}>{account}</strong>
+                      </>
+                    )}
+                    . У этого аккаунта пока нет семьи.
+                  </>
+                ),
+                invite: 'Подтвердите приглашение после входа.',
+                help: 'Выберите подходящий способ начать работу.',
+                credentials: 'В следующий раз можно войти по логину и паролю.',
+              }[kind]
             }
-          >
-            Вход
-          </Link>
-          <Link
-            href={
-              inviteDestination
-                ? `/register?next=${encodeURIComponent(inviteDestination)}`
-                : '/register'
-            }
-          >
-            Регистрация
-          </Link>
-          <Link href="/reset-password">Забыли пароль?</Link>
-        </nav>
-        {kind !== 'help' && (
-          <Link
-            className={styles.helpLink}
-            href={
-              inviteDestination
-                ? `/help/access?next=${encodeURIComponent(inviteDestination)}`
-                : '/help/access'
-            }
-          >
-            Как это работает?
-          </Link>
-        )}
-      </section>
-      <p className={styles.footer}>У каждого свой вход. Общие записи видны только семье.</p>
+          </p>
+          {error && <p role="alert">{error}</p>}
+          {notice && <p role="status">{notice}</p>}
+          {action && kind !== 'invite' && kind !== 'help' && kind !== 'credentials' && (
+            <AuthForm
+              mode={kind}
+              action={action}
+              google={google}
+              telegram={telegram}
+              configured={configured}
+              invited={!!inviteDestination}
+              switchAccount={switchAccount}
+            />
+          )}
+          {children}
+          {kind === 'onboarding' ? (
+            <p className={styles.inviteHint}>
+              Вас пригласили в семью? Откройте ссылку из Telegram в этом браузере.
+            </p>
+          ) : (
+            <nav className={styles.links} aria-label="Способы входа">
+              <Link
+                href={
+                  inviteDestination
+                    ? `/login?next=${encodeURIComponent(inviteDestination)}`
+                    : '/login'
+                }
+              >
+                Вход
+              </Link>
+              <Link
+                href={
+                  inviteDestination
+                    ? `/register?next=${encodeURIComponent(inviteDestination)}`
+                    : '/register'
+                }
+              >
+                Регистрация
+              </Link>
+              <Link href="/reset-password">Забыли пароль?</Link>
+            </nav>
+          )}
+          {kind !== 'help' && (
+            <Link
+              className={styles.helpLink}
+              href={
+                inviteDestination
+                  ? `/help/access?next=${encodeURIComponent(inviteDestination)}`
+                  : '/help/access'
+              }
+            >
+              Как это работает?
+            </Link>
+          )}
+        </section>
+        <p className={styles.footer}>У каждого свой вход. Общие записи видны только семье.</p>
+      </div>
     </main>
   );
 }

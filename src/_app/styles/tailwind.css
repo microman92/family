@@ -25,3 +25,21 @@
   --radius-lg: 0.75rem;
   --radius-xl: 1rem;
 }
+
+@theme {
+  --animate-menu-in: menu-in 170ms var(--ease-out);
+  --animate-menu-out: menu-out 125ms var(--ease-out);
+
+  @keyframes menu-in {
+    from {
+      opacity: 0;
+      transform: scale(0.96);
+    }
+  }
+  @keyframes menu-out {
+    to {
+      opacity: 0;
+      transform: scale(0.97);
+    }
+  }
+}

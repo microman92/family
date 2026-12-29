@@ -4,14 +4,14 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/shared/lib/cn';
 
 const buttonVariants = cva(
-  'inline-flex min-w-0 max-w-full shrink-0 touch-manipulation select-none items-center justify-center gap-2 whitespace-normal rounded-md text-center text-sm font-medium transition-[background-color,color,transform] duration-150 ease-[var(--ease-out)] [&:active:not(:focus-visible)]:scale-[0.98] motion-reduce:transform-none motion-reduce:transition-none disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 focus-visible:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
+  'inline-flex min-w-0 max-w-full shrink-0 touch-manipulation select-none items-center justify-center gap-2 whitespace-normal rounded-xl text-center text-sm font-semibold transition-[background-color,color,scale] duration-100 ease-[var(--ease-out)] motion-safe:[&:active:not(:focus-visible)]:scale-[0.98] active:duration-150 motion-reduce:transition-none disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 focus-visible:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
   {
     variants: {
       variant: {
-        default: 'bg-primary text-primary-foreground hover:bg-primary/90',
-        outline: 'border border-input bg-card hover:bg-accent',
-        secondary: 'bg-secondary text-secondary-foreground hover:bg-secondary/80',
-        ghost: 'hover:bg-accent hover:text-accent-foreground',
+        default: 'bg-primary text-primary-foreground pointer-fine:hover:bg-primary/90',
+        outline: 'border border-input bg-card pointer-fine:hover:bg-accent',
+        secondary: 'bg-secondary text-secondary-foreground pointer-fine:hover:bg-secondary/80',
+        ghost: 'pointer-fine:hover:bg-accent pointer-fine:hover:text-accent-foreground',
       },
       size: {
         default: 'min-h-11 px-4 py-2',

@@ -21,6 +21,7 @@ function isPublic(path: string) {
 
 export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
+  if (path === '/garden.webp') return NextResponse.next();
   const publicRoute = isPublic(path);
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;

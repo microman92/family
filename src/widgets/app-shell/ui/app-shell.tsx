@@ -3,12 +3,19 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
-import { ChevronDown, Ellipsis, Leaf, LogIn, LogOut, PanelLeftClose } from 'lucide-react';
+import {
+  ChevronDown,
+  Ellipsis,
+  Leaf,
+  LogIn,
+  LogOut,
+  PanelLeftClose,
+  PanelLeftOpen,
+} from 'lucide-react';
 import { useState } from 'react';
 import { useFormStatus } from 'react-dom';
 import { navigation } from '@/shared/config';
 import {
-  Badge,
   Button,
   DropdownMenu,
   DropdownMenuContent,
@@ -50,82 +57,80 @@ export function AppShell({
   const visibleNavigation = navigation.filter(
     (item) => canReadFinance || (item.href !== '/finance' && item.href !== '/analytics'),
   );
+  const primaryOnMobile = visibleNavigation.slice(0, 3);
+  const moreOnMobile = visibleNavigation.slice(3);
   const active = (href: string) =>
     pathname === href || (href === '/finance' && pathname.startsWith('/finance/'));
+  const moreActive = pathname === '/settings' || moreOnMobile.some((item) => active(item.href));
   const navLink = (item: (typeof navigation)[number]) => (
     <Link
       key={item.href}
       href={item.href}
       aria-label={item.label}
+      title={compact ? item.label : undefined}
       className={active(item.href) ? styles.active : styles.navLink}
       aria-current={active(item.href) ? 'page' : undefined}
     >
-      <Icon name={item.icon} />
+      <Icon name={item.icon} size={19} />
       <span>{item.label}</span>
     </Link>
   );
 
   return (
-    <div className={`${styles.shell} ${compact ? styles.compact : ''}`}>
+    <div className={[styles.shell, compact && styles.compact].filter(Boolean).join(' ')}>
       <a href="#main-content" className={styles.skipLink}>
         К содержимому
       </a>
       <aside className={styles.sidebar} aria-label="Боковая панель">
         <Link href="/dashboard" className={styles.brand} aria-label="Family Space: главная">
           <span className={styles.brandIcon}>
-            <Leaf size={23} aria-hidden="true" />
+            <Leaf size={22} aria-hidden="true" />
           </span>
-          <span>
-            family<span className={styles.brandSub}>space</span>
+          <span className={styles.wordmark}>
+            family<span>space</span>
           </span>
         </Link>
-        <div className={styles.spaceLabel}>
-          <span className={styles.spaceAvatar}>
-            <Icon name="family" size={18} />
-          </span>
-          <span>
-            <strong>{familyName ?? 'Семейное пространство'}</strong>
-            <small>{familyName ? 'Общее пространство' : 'Ещё не создано'}</small>
-          </span>
-        </div>
         <nav className={styles.navigation} aria-label="Основная навигация">
           {visibleNavigation.map(navLink)}
         </nav>
         <div className={styles.sidebarBottom}>
-          <div className={styles.telegramNote}>
-            <Icon name="bell" size={18} />
-            <span>
-              Важное будет рядом<small>Напоминания в Telegram</small>
-            </span>
-          </div>
           <Link
             href="/settings"
             aria-label="Настройки"
+            title={compact ? 'Настройки' : undefined}
             className={pathname === '/settings' ? styles.active : styles.navLink}
+            aria-current={pathname === '/settings' ? 'page' : undefined}
           >
-            <Icon name="settings" />
+            <Icon name="settings" size={19} />
             <span>Настройки</span>
           </Link>
           <button
+            type="button"
             className={styles.collapse}
             onClick={() => setCompact(!compact)}
             aria-label={compact ? 'Развернуть меню' : 'Свернуть меню'}
             aria-expanded={!compact}
+            title={compact ? 'Развернуть меню' : undefined}
           >
-            <PanelLeftClose size={18} />
+            {compact ? (
+              <PanelLeftOpen size={18} aria-hidden="true" />
+            ) : (
+              <PanelLeftClose size={18} aria-hidden="true" />
+            )}
             <span>Свернуть меню</span>
           </button>
         </div>
       </aside>
       <div className={styles.workspace}>
         <header className={styles.topbar}>
-          <div className={styles.topbarTitle}>
-            <span className={styles.mobileLogo}>
-              <Leaf size={21} aria-hidden="true" />
+          <Link className={styles.familyLink} href="/family">
+            <span className={styles.familyIcon}>
+              <Icon name="family" size={18} />
             </span>
-            <span className={styles.tagline}>Дом, где всё под рукой</span>
-            <Badge>В разработке</Badge>
-          </div>
+            <span className={styles.familyName} title={familyName ?? undefined}>
+              {familyName ?? 'Семейное пространство'}
+            </span>
+          </Link>
           <div className={styles.topbarActions}>
             <Button asChild variant="ghost" size="icon">
               <Link href="/notifications" aria-label="Уведомления">
@@ -146,7 +151,9 @@ export function AppShell({
                         className={styles.avatarImage}
                       />
                     ) : (
-                      <Icon name="family" size={17} />
+                      <span aria-hidden="true">
+                        {(userLabel || 'Г').slice(0, 1).toLocaleUpperCase('ru')}
+                      </span>
                     )}
                   </span>
                   <span className={styles.userLabel} title={userLabel ?? 'Гость'}>
@@ -182,31 +189,27 @@ export function AppShell({
         <main id="main-content" className={styles.main} tabIndex={-1}>
           {children}
         </main>
-        <footer className={styles.footer}>
-          <span>Family Space</span>
-          <span>Больше времени для близких</span>
-        </footer>
       </div>
       <nav className={styles.bottomNav} aria-label="Мобильная навигация">
-        {visibleNavigation.slice(0, 3).map(navLink)}
+        {primaryOnMobile.map(navLink)}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <button className={styles.moreButton}>
+            <button className={styles.moreButton} data-current={moreActive || undefined}>
               <Ellipsis size={21} aria-hidden="true" />
               <span>Ещё</span>
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" side="top">
-            {visibleNavigation.slice(3).map((item) => (
+            {moreOnMobile.map((item) => (
               <DropdownMenuItem asChild key={item.href}>
-                <Link href={item.href}>
+                <Link href={item.href} aria-current={active(item.href) ? 'page' : undefined}>
                   <Icon name={item.icon} />
                   {item.label}
                 </Link>
               </DropdownMenuItem>
             ))}
             <DropdownMenuItem asChild>
-              <Link href="/settings">
+              <Link href="/settings" aria-current={pathname === '/settings' ? 'page' : undefined}>
                 <Icon name="settings" />
                 Настройки
               </Link>

@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
+import { digest, proofFor } from '@/server/telegram/bot';
 import { POST } from '../../app/api/telegram/webhook/route';
+vi.mock('server-only', () => ({}));
 const service = vi.hoisted(() => ({ rpc: vi.fn() }));
 vi.mock('@supabase/supabase-js', () => ({ createClient: () => service }));
 
@@ -9,6 +11,43 @@ describe('Telegram webhook', () => {
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
     service.rpc.mockReset();
+  });
+
+  it('выдаёт код в том же личном чате и сохраняет только доказательство', async () => {
+    vi.stubEnv('TELEGRAM_WEBHOOK_SECRET', 'secret');
+    vi.stubEnv('TELEGRAM_BOT_TOKEN', 'fixture');
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://example.invalid');
+    vi.stubEnv('SUPABASE_SECRET_KEY', 'key');
+    service.rpc.mockResolvedValue({ data: true, error: null });
+    const send = vi.fn().mockImplementation(async () => Response.json({ ok: true }));
+    vi.stubGlobal('fetch', send);
+    const token = 'x'.repeat(32);
+    const request = (id: number) =>
+      new NextRequest('https://family.example/api/telegram/webhook', {
+        method: 'POST',
+        headers: { 'x-telegram-bot-api-secret-token': 'secret' },
+        body: JSON.stringify({
+          update_id: 1,
+          message: {
+            text: '/start link_' + token,
+            from: { id },
+            chat: { id: 12, type: 'private' },
+          },
+        }),
+      });
+    await POST(request(13));
+    expect(service.rpc).not.toHaveBeenCalled();
+    expect((await POST(request(12))).status).toBe(200);
+    const payload = JSON.parse(send.mock.calls[0]![1].body);
+    expect(payload.chat_id).toBe('12');
+    const code = payload.text.match(/[0-9]{8}/)[0];
+    expect(service.rpc).toHaveBeenCalledWith('claim_bot_link', {
+      digest: digest(token),
+      chat: '12',
+      proof: proofFor(code, digest(token)),
+    });
+    await POST(request(12));
+    expect(send.mock.calls[0]![1].body).toEqual(send.mock.calls[1]![1].body);
   });
 
   it('повтор Telegram update сохраняет уже отправленную ссылку', async () => {

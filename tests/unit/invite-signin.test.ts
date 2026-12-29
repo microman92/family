@@ -74,7 +74,7 @@ describe('Telegram-вход по семейному приглашению', () 
     vi.stubEnv('NEXT_PUBLIC_APP_URL', 'https://family.example');
     session.signOut.mockResolvedValue({ error: null });
     await expect(switchAccountForInvite('a'.repeat(32))).rejects.toThrow(
-      'redirect:https://auth.example/start',
+      'redirect:/login?next=%2Finvite%2F' + 'a'.repeat(32),
     );
     expect(session.signOut).toHaveBeenCalledWith({ scope: 'local' });
     expect(session.cookie).toBe('/invite/' + 'a'.repeat(32));

@@ -1,0 +1,185 @@
+.scene {
+  position: relative;
+  height: 100%;
+  container-type: size;
+  overflow: hidden;
+  border-radius: inherit;
+  background: var(--secondary);
+}
+
+// Crop the entire composition together so both cups stay aligned with the steam.
+.garden,
+.breakfast {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  background-size: cover;
+  pointer-events: none;
+}
+.garden {
+  width: max(100cqw, 80cqh);
+  aspect-ratio: 4 / 5;
+  background-image: url('/garden.webp');
+  top: 46%;
+  translate: -50% -46%;
+}
+.breakfast {
+  width: max(100cqw, 200cqh);
+  aspect-ratio: 2;
+  background-image: url('/breakfast.webp');
+}
+.control,
+.steam,
+.garden span {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .control {
+    display: grid;
+    place-items: center;
+    position: absolute;
+    bottom: 8px;
+    right: 8px;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    color: white;
+    background: radial-gradient(circle, rgb(27 16 13 / 69%) 51%, transparent 54%);
+    touch-action: manipulation;
+    transition: transform 100ms var(--ease-out);
+    &:focus-visible {
+      outline: 2px solid white;
+      outline-offset: -4px;
+      box-shadow: inset 0 0 0 5px #281c1a;
+    }
+    &:active:not(:focus-visible) {
+      transform: scale(0.94);
+      transition-duration: 140ms;
+    }
+  }
+  .garden::before,
+  .breakfast::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at 25% 26%, rgb(255 218 142 / 35%), transparent 55%);
+    animation: sunlight 7s ease-in-out infinite alternate;
+  }
+  .garden span {
+    display: block;
+    position: absolute;
+    left: 74%;
+    top: 24%;
+    width: 1.7%;
+    aspect-ratio: 1 / 1.25;
+    border-radius: 75% 15% 70% 40%;
+    background: radial-gradient(ellipse at 78% 24%, #f57477, #98133e 58%, #510c1d);
+    animation: fall 8s -2s linear infinite;
+    &:nth-child(2) {
+      left: 84%;
+      width: 1.35%;
+      animation-duration: 9s;
+      animation-delay: -6s;
+    }
+    &:nth-child(3) {
+      left: 62%;
+      width: 2.15%;
+      filter: blur(1px);
+      animation-duration: 10s;
+      animation-delay: -4s;
+    }
+  }
+  .steam {
+    display: block;
+    position: absolute;
+    left: 41%;
+    bottom: 40%;
+    width: 12%;
+    height: 47%;
+    fill: none;
+    stroke: #fff8e4;
+    stroke-width: 4;
+    filter: blur(2px);
+    mask-image: linear-gradient(transparent, black 45%, black 85%, transparent);
+    &:last-child {
+      left: 73%;
+      bottom: 29%;
+    }
+    path {
+      transform-origin: bottom;
+      animation: rise 3.8s linear infinite;
+    }
+    path + path {
+      animation-delay: -1.9s;
+      stroke-width: 6;
+    }
+    &:last-child path {
+      animation-duration: 4.5s;
+    }
+  }
+  .scene[data-paused='true'] {
+    .garden::before,
+    .breakfast::before,
+    .garden span,
+    .steam path {
+      animation-play-state: paused;
+    }
+  }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .control:hover:not(:active) {
+    transform: scale(1.08);
+  }
+}
+@keyframes sunlight {
+  from {
+    opacity: 0;
+    transform: translateX(-9%);
+  }
+  to {
+    opacity: 0.92;
+    transform: translateX(8%);
+  }
+}
+@keyframes fall {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) rotate(20deg);
+  }
+  8% {
+    opacity: 1;
+  }
+  23% {
+    transform: translate(-520%, 650%) rotate(120deg) rotateX(68deg);
+  }
+  42% {
+    transform: translate(-305%, 1180%) rotate(230deg) rotateX(165deg);
+  }
+  60% {
+    transform: translate(-760%, 1760%) rotate(360deg) rotateX(256deg);
+    opacity: 0.95;
+  }
+  78%,
+  100% {
+    transform: translate(-610%, 2380%) rotate(465deg) rotateX(355deg);
+    opacity: 0;
+  }
+}
+@keyframes rise {
+  0% {
+    opacity: 0;
+    transform: translateY(52%) scaleX(0.6);
+  }
+  24% {
+    opacity: 0.62;
+  }
+  52% {
+    transform: translate(-6%, 7%) scaleX(1.05);
+    opacity: 0.38;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(10%, -50%) scaleX(1.6);
+  }
+}

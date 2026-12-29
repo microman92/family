@@ -29,7 +29,7 @@ export function InvitationForm({
     }
   }
   return (
-    <section className={styles.panel}>
+    <section id="family-invite" tabIndex={-1} className={styles.panel}>
       <h2>Пригласить участника</h2>
       <p>Ссылка одноразовая и действует 7 дней. Отправьте её человеку или покажите QR-код.</p>
       <form action={submit} className={styles.form}>

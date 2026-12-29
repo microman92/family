@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { chromium } from '@playwright/test';
@@ -69,10 +69,85 @@ try {
     await client.from('profiles').update({ display_name: displayName }).eq('user_id', ownerId),
     'Set name',
   );
-  const familyId = checked(
-    await client.rpc('create_family', { family_name: 'СемьяБезПробелов'.repeat(6) }),
-    'Create local family',
+  server = spawn(
+    process.execPath,
+    ['node_modules/next/dist/bin/next', 'start', '--hostname', '127.0.0.1', '--port', '3110'],
+    { env, stdio: 'ignore' },
   );
+  let ready = false;
+  for (let i = 0; i < 60; i++) {
+    if (server.exitCode !== null) throw new Error('Responsive server failed to start');
+    try {
+      if ((await fetch(`${origin}/login`, { signal: AbortSignal.timeout(2000) })).ok) {
+        ready = true;
+        break;
+      }
+    } catch {
+      /* server is starting */
+    }
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
+  if (!ready) throw new Error('Responsive server timed out');
+  browser = await chromium.launch(process.platform === 'win32' ? { channel: 'chrome' } : {});
+  const context = await browser.newContext({ permissions: ['clipboard-read', 'clipboard-write'] });
+  const page = await context.newPage();
+  page.on('pageerror', (error) => failures.push(error.message));
+  const garden = page.waitForResponse(`${origin}/garden.webp`);
+  await page.goto(`${origin}/login`);
+  if (!(await garden).ok() || !(await garden).headers()['content-type']?.startsWith('image/webp'))
+    throw new Error('Login illustration unavailable to guests');
+  await page.getByRole('button', { name: 'Войти через Google' }).click();
+  await page.getByRole('alert').filter({ hasText: 'Вход через Google пока не включён' }).waitFor();
+  const pause = page.getByRole('button', { name: 'Остановить анимацию фотографий' });
+  const play = page.getByRole('button', { name: 'Включить анимацию фотографий' });
+  const scene = page.locator('[data-paused] > [aria-hidden="true"]');
+  const sceneStates = () =>
+    scene.evaluate((node) => node.getAnimations({ subtree: true }).map((a) => a.playState));
+  await pause.click();
+  await play.waitFor();
+  const stopped = await sceneStates();
+  if (!stopped.length || stopped.some((state) => state !== 'paused'))
+    throw new Error('Garden animation did not pause');
+  async function enterAccount() {
+    await page.getByLabel('Электронная почта или логин').fill(email);
+    await page.getByLabel('Пароль', { exact: true }).fill(password);
+    await page.getByRole('button', { name: 'Войти', exact: true }).click();
+    await page.waitForURL('**/onboarding');
+    await page.getByText(email, { exact: true }).waitFor();
+  }
+  await enterAccount();
+  if (await page.getByRole('link', { name: 'Вход', exact: true }).count())
+    throw new Error('Onboarding must not link back to login while signed in');
+  const create = page.getByRole('button', { name: 'Создать семью', exact: true });
+  const familyName = page.getByLabel('Название семьи');
+  for (const value of ['', '   ']) {
+    await familyName.fill(value);
+    await create.click();
+    await page.getByRole('alert').filter({ hasText: 'Введите название семьи.' }).waitFor();
+    if (!(await familyName.evaluate((field) => field === document.activeElement)))
+      throw new Error('Missing family name should focus the input');
+  }
+  await page.getByRole('button', { name: 'Сменить аккаунт' }).click();
+  await page.waitForURL('**/login');
+  await page.goto(origin + '/dashboard');
+  await page.waitForURL('**/login');
+  await page.setViewportSize({ width: 320, height: 800 });
+  await enterAccount();
+  if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1))
+    throw new Error('Account label overflows on mobile');
+  await familyName.fill('СемьяБезПробелов'.repeat(6));
+  await create.click();
+  await page.waitForURL('**/dashboard');
+  const { family_id: familyId } = checked(
+    await client
+      .from('family_members')
+      .select('family_id')
+      .eq('user_id', ownerId)
+      .eq('status', 'active')
+      .single(),
+    'Verify family created through onboarding',
+  );
+  console.log('PASS: onboarding validation, account switch, sign-in and family creation.');
   checked(
     await client.from('shopping_items').insert({
       visibility: 'family',
@@ -98,46 +173,24 @@ try {
     }),
     'Create long category',
   );
-  server = spawn(
-    process.execPath,
-    ['node_modules/next/dist/bin/next', 'start', '--hostname', '127.0.0.1', '--port', '3110'],
-    { env, stdio: 'ignore' },
-  );
-  let ready = false;
-  for (let i = 0; i < 60; i++) {
-    if (server.exitCode !== null) throw new Error('Responsive server failed to start');
-    try {
-      if ((await fetch(`${origin}/login`, { signal: AbortSignal.timeout(2000) })).ok) {
-        ready = true;
-        break;
-      }
-    } catch {
-      /* server is starting */
-    }
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-  }
-  if (!ready) throw new Error('Responsive server timed out');
-  browser = await chromium.launch(process.platform === 'win32' ? { channel: 'chrome' } : {});
-  const context = await browser.newContext({ permissions: ['clipboard-read', 'clipboard-write'] });
-  const page = await context.newPage();
-  page.on('pageerror', (error) => failures.push(error.message));
-  await page.goto(`${origin}/login`);
-  await page.getByLabel('Электронная почта или логин').fill(email);
-  await page.getByLabel('Пароль', { exact: true }).fill(password);
-  await page.getByRole('button', { name: 'Войти', exact: true }).click();
-  await page.waitForURL('**/dashboard');
+  await play.waitFor();
+  if ((await sceneStates()).some((state) => state !== 'paused'))
+    throw new Error('Scene pause was lost on navigation');
+  await play.click();
+  await pause.waitFor();
+  if (!(await sceneStates()).includes('running'))
+    throw new Error('Breakfast animation did not resume');
 
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto(`${origin}/shopping?scope=family&location=online`);
   if (await page.locator('select[name="location"]').count())
     throw new Error('Place selector is still visible');
   const categoryRail = page.getByRole('region', { name: 'Категории покупок', exact: true });
-  const rail = await categoryRail.evaluate((node) => {
-    node.scrollLeft = node.scrollWidth;
-    return { width: node.clientWidth, content: node.scrollWidth, offset: node.scrollLeft };
+  await page.getByRole('button', { name: 'Следующие категории' }).click();
+  await page.waitForFunction(() => {
+    const rail = document.querySelector('[aria-label="Категории покупок"]');
+    return rail && rail.scrollWidth > rail.clientWidth && rail.scrollLeft > 0;
   });
-  if (rail.content <= rail.width || rail.offset === 0)
-    throw new Error('Category rail does not scroll horizontally');
   if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1))
     throw new Error('Category rail overflows the page');
   await categoryRail.screenshot({ path: `${output}/category-rail-mobile.png` });
@@ -295,6 +348,16 @@ try {
   const privateItem = page
     .locator('li')
     .filter({ has: page.getByText('Личная позиция для удаления', { exact: true }) });
+  await privateItem.waitFor();
+  const dashboard = await context.newPage();
+  await dashboard.goto(origin + '/dashboard');
+  await dashboard.getByText('Молоко пастеризованное', { exact: true }).waitFor();
+  if (await dashboard.getByText('Личная позиция для удаления', { exact: true }).count())
+    throw new Error('Private shopping item visible in family preview');
+  await dashboard.getByRole('link', { name: 'Добавить покупку', exact: true }).click();
+  await dashboard.waitForURL('**/shopping#shopping-add');
+  await dashboard.getByRole('region', { name: 'Новая позиция' }).waitFor();
+  await dashboard.close();
   await privateItem
     .getByRole('button', { name: 'Удалить позицию «Личная позиция для удаления»', exact: true })
     .click();
@@ -514,11 +577,64 @@ try {
       );
     if (smallInputs) failures.push(`Touch ${route}: ${smallInputs} fields below 16px`);
   }
+  // Simulate the private bot challenge in local Postgres. No requests to Telegram.
+  const press = async (name) => touchPage.getByRole('button', { name, exact: true }).click();
+  await press('Подключить Google');
+  await touchPage
+    .getByRole('alert')
+    .filter({ hasText: 'Вход через Google пока не включён' })
+    .waitFor();
+  await press('Подключить Telegram');
+  const href = await touchPage
+    .getByRole('link', { name: 'Открыть бота в Telegram' })
+    .getAttribute('href');
+  const match = /^https:\/\/t\.me\/family_ui_fixture_bot\?start=link_([a-zA-Z0-9_-]{32})$/.exec(
+    href,
+  );
+  if (!match) throw Error('Invalid bot URL');
+  await press('Создать новую ссылку');
+  await touchPage.getByRole('alert').filter({ hasText: 'Ссылка уже создана' }).waitFor();
+  if (
+    (await touchPage
+      .getByRole('link', { name: 'Открыть бота в Telegram' })
+      .getAttribute('href')) !== href
+  )
+    throw Error('Bot URL was lost during cooldown');
+  const digest = createHash('sha256').update(match[1]).digest('hex');
+  const proof = createHmac('sha256', env.TELEGRAM_BOT_TOKEN)
+    .update('family-chat-proof:' + digest + ':01234567')
+    .digest('hex');
+  if (
+    !checked(
+      await admin.rpc('claim_bot_link', {
+        digest,
+        chat: String(randomBytes(5).readUIntBE(0, 5) + 1),
+        proof,
+      }),
+      'Claim test link',
+    )
+  )
+    throw Error('Bot claim failed');
+  await touchPage.getByLabel('Код из Telegram').fill('00000000');
+  await press('Подтвердить код');
+  await touchPage.getByRole('alert').filter({ hasText: 'Неверный код' }).waitFor();
+  await touchPage.getByLabel('Код из Telegram').fill('01234567');
+  await press('Подтвердить код');
+  await press('Включить уведомления');
+  await press('Выключить уведомления');
+  await touchPage.getByRole('button', { name: 'Включить уведомления' }).waitFor();
+  await press('Отключить Telegram');
+  await touchPage.getByRole('button', { name: 'Подключить Telegram' }).waitFor();
+  console.log(
+    'PASS: Google unavailable fallback, bot deep link, invalid/valid code, opt-in and disconnect.',
+  );
   await touchContext.close();
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`${origin}/dashboard`);
-  const card = page.getByRole('link', { name: /Покупки Что нужно для дома/ });
+  if ((await sceneStates()).length || (await pause.isVisible()) || (await play.isVisible()))
+    failures.push('Scene still animates with reduced motion');
+  const card = page.getByRole('link', { name: 'Открыть список', exact: true });
   await card.hover();
   const arrowTransform = await card
     .locator('svg')

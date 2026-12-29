@@ -1,5 +1,7 @@
 'use server';
 
+import { after } from 'next/server';
+import { botReady, notifyShopping } from '@/server/telegram/notifications';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
@@ -100,7 +102,15 @@ async function insertShoppingItem(form: FormData, requestId?: string): Promise<A
         'Не удалось добавить покупку. Проверьте категорию и остальные поля, затем попробуйте снова.',
     };
   }
+  if (!error && family && botReady()) {
+    after(async () => {
+      await notifyShopping(family.familyId, user.id).catch(() =>
+        console.warn('Не удалось отправить уведомление о покупке.'),
+      );
+    });
+  }
   revalidatePath('/shopping');
+  revalidatePath('/dashboard');
   return { message: 'Позиция добавлена.' };
 }
 

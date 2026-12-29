@@ -1,3 +1,4 @@
+import { callbackOrigin } from '@/server/auth/origin';
 import { NextResponse, type NextRequest } from 'next/server';
 import { createAuthClient, getSupabaseConfig } from '@/server/auth/index.server';
 import { safeAuthDestination } from '@/shared/lib/auth';
@@ -5,6 +6,7 @@ import { getRememberedInvite } from '@/server/auth/invite-cookie';
 import { needsPasswordLogin } from '@/server/auth/password-login';
 
 export async function GET(request: NextRequest) {
+  const origin = callbackOrigin(request.nextUrl.origin);
   const code = request.nextUrl.searchParams.get('code');
   const next =
     (await getRememberedInvite()) ?? safeAuthDestination(request.nextUrl.searchParams.get('next'));
@@ -12,7 +14,6 @@ export async function GET(request: NextRequest) {
     const client = await createAuthClient();
     const { data: sessionData, error } = await client.auth.exchangeCodeForSession(code);
     if (!error) {
-      const origin = new URL(process.env.NEXT_PUBLIC_APP_URL || 'http://127.0.0.1:3000').origin;
       if (
         request.nextUrl.searchParams.get('registered') === 'email' &&
         !next.startsWith('/invite/')
@@ -34,7 +35,11 @@ export async function GET(request: NextRequest) {
       return response;
     }
   }
-  const origin = new URL(process.env.NEXT_PUBLIC_APP_URL || 'http://127.0.0.1:3000').origin;
+  if (next === '/settings') {
+    const failed = NextResponse.redirect(new URL('/settings?google=failed', origin));
+    failed.headers.set('Cache-Control', 'private, no-store');
+    return failed;
+  }
   const login = new URL('/login', origin);
   login.searchParams.set('error', 'callback');
   if (next.startsWith('/invite/')) login.searchParams.set('next', next);
