@@ -1,15 +1,8 @@
 import Link from 'next/link';
 import { Button } from '@/shared/ui';
-import type { JournalFilters } from '@/server/finance/index.server';
+import { operationNames, sourceNames, type JournalFilters } from '@/server/finance/index.server';
 import styles from './finance.module.scss';
 
-export const operationNames: Record<string, string> = {
-  income: 'Доход',
-  expense: 'Расход',
-  transfer: 'Перевод',
-  opening: 'Начальный остаток',
-  reversal: 'Отмена',
-};
 type Choice = { id: string; name: string };
 
 export function Filters({
@@ -85,6 +78,24 @@ export function Filters({
           ))}
         </select>
       </label>
+      <label>
+        Источник операции
+        <select name="source" defaultValue={filters.source ?? ''}>
+          <option value="">Все источники</option>
+          {Object.entries(sourceNames).map(([v, n]) => (
+            <option key={v} value={v}>
+              {n}
+            </option>
+          ))}
+        </select>
+      </label>
+      {filters.origin && (
+        <div>
+          <input type="hidden" name="origin" value={filters.origin} />
+          Только связанные операции
+          <Link href={'/finance/transactions?scope=' + scope}>Весь журнал</Link>
+        </div>
+      )}
       {scope === 'family' && (
         <label>
           Автор

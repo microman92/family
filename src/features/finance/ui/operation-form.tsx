@@ -7,6 +7,8 @@ import type { AuthState } from '@/shared/lib/auth';
 import styles from './operation-form.module.scss';
 
 const labels = {
+  reverse: 'Отменить операцию',
+  refund: 'Вернуть деньги',
   purchase: 'Куплено',
   correct: 'Исправить',
   return: 'Вернуть покупку',
@@ -15,6 +17,13 @@ const labels = {
   income: 'Записать доход',
   transfer: 'Перевести',
   expense: 'Записать расход',
+};
+const confirmations: Partial<Record<keyof typeof labels, string>> = {
+  reverse: 'Подтвердить отмену',
+  refund: 'Подтвердить возврат',
+  return: 'Подтвердить возврат',
+  settle: 'Подтвердить оплату',
+  purchase: 'Записать покупку',
 };
 type Props = {
   operation: keyof typeof labels;
@@ -25,14 +34,19 @@ type Props = {
   itemId?: string;
   version?: number;
   source?: string;
+  edit?: {
+    description: string | null;
+    category: string | null;
+    destination: string | null;
+    occurredAt: string;
+  };
   unit?: string;
   quantity?: string;
   amount?: string;
   payment?: string;
   categories?: { id: string; name: string; type: string }[];
 };
-function localTime() {
-  const now = new Date();
+function localTime(now = new Date()) {
   return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 }
 export function OperationForm({
@@ -44,6 +58,7 @@ export function OperationForm({
   itemId,
   version,
   source,
+  edit,
   unit,
   quantity,
   amount,
@@ -60,7 +75,9 @@ export function OperationForm({
   const request = useRef<string | null>(null);
   const toggle = useRef<HTMLButtonElement>(null);
   const purchase = operation === 'purchase' || operation === 'correct';
-  const fixed = operation === 'return' || operation === 'settle';
+  const reverse = operation === 'reverse';
+  const refund = operation === 'refund';
+  const fixed = reverse || operation === 'return' || operation === 'settle';
   function close() {
     setOpen(false);
     toggle.current?.focus();
@@ -73,7 +90,12 @@ export function OperationForm({
     setFeedback({});
     try {
       request.current ??= crypto.randomUUID();
-      form.set('occurredAt', new Date(time).toISOString());
+      form.set(
+        'occurredAt',
+        edit && time === localTime(new Date(edit.occurredAt))
+          ? new Date(edit.occurredAt).toISOString()
+          : new Date(time).toISOString(),
+      );
       form.set('operation', operation);
       form.set('scope', scope);
       form.set('scopeId', scopeId);
@@ -106,7 +128,7 @@ export function OperationForm({
         onClick={() => {
           if (!open) {
             setFrom(payment ?? accounts[0]?.id);
-            setTime(localTime());
+            setTime(edit ? localTime(new Date(edit.occurredAt)) : localTime());
             setFeedback({});
             request.current = null;
           }
@@ -114,20 +136,51 @@ export function OperationForm({
         }}
       >
         {operation === 'purchase' && <Check size={16} aria-hidden />}
-        {labels[operation]}
+        {edit ? 'Изменить' : labels[operation]}
         <ChevronDown size={15} aria-hidden />
       </button>
       {open && (
         <form className={styles.form} onSubmit={submit} aria-busy={pending}>
+          {(reverse || refund || edit) && (
+            <>
+              <label>
+                Причина изменения
+                <input required name="reason" maxLength={300} />
+              </label>
+              {reverse && (
+                <p>
+                  Операция на {BigInt(amount!).toLocaleString('ru-RU')} сум будет отменена в
+                  исходном периоде. Обе записи останутся в журнале.
+                </p>
+              )}
+              {edit && (
+                <p>
+                  Исходную операцию отменим и сохраним новую. Если денег на счёте не хватит, всё
+                  останется как было.
+                </p>
+              )}
+              {refund && (
+                <p>
+                  Можно вернуть до {BigInt(amount!).toLocaleString('ru-RU')} сум на исходный счёт.
+                  Возврат уменьшит расходы в выбранную дату.
+                </p>
+              )}
+            </>
+          )}
           {categorized && (
             <>
               <label>
                 {operation === 'income' ? 'Источник дохода' : 'На что потратили'}
-                <input name="description" maxLength={160} required />
+                <input
+                  name="description"
+                  defaultValue={edit?.description ?? ''}
+                  maxLength={160}
+                  required
+                />
               </label>
               <label>
                 Категория
-                <select name="category" required defaultValue="">
+                <select name="category" required defaultValue={edit?.category ?? ''}>
                   <option value="" disabled>
                     Выберите категорию
                   </option>
@@ -171,7 +224,7 @@ export function OperationForm({
               />
             </label>
           )}
-          {operation !== 'return' && (
+          {!reverse && !refund && operation !== 'return' && (
             <label>
               {purchase ? 'Оплата' : operation === 'transfer' ? 'Откуда' : 'Счёт'}
               <select
@@ -196,7 +249,13 @@ export function OperationForm({
                 key={from}
                 name="destination"
                 required
-                defaultValue={accounts.length === 2 ? accounts.find((a) => a.id !== from)?.id : ''}
+                defaultValue={
+                  edit?.destination && edit.destination !== from
+                    ? edit.destination
+                    : accounts.length === 2
+                      ? accounts.find((a) => a.id !== from)?.id
+                      : ''
+                }
               >
                 <option value="" disabled>
                   Выберите другой счёт
@@ -217,15 +276,17 @@ export function OperationForm({
               <input name="comment" maxLength={500} placeholder="Необязательно" />
             </label>
           )}
-          <label>
-            Дата и время
-            <input
-              type="datetime-local"
-              required
-              value={time}
-              onChange={(e) => setTime(e.target.value)}
-            />
-          </label>
+          {!reverse && (
+            <label>
+              Дата и время
+              <input
+                type="datetime-local"
+                required
+                value={time}
+                onChange={(e) => setTime(e.target.value)}
+              />
+            </label>
+          )}
           {purchase && (
             <p>
               Укажите фактическую сумму за выбранное количество. При оплате позже она попадёт в
@@ -235,7 +296,7 @@ export function OperationForm({
           {operation === 'transfer' && (
             <p>Перевод меняет только остатки на двух счетах. В доходы и расходы он не входит.</p>
           )}
-          {operation === 'opening' && (
+          {operation === 'opening' && !edit && (
             <p>Остаток можно задать до первой операции. В доходы он не входит.</p>
           )}
           {operation === 'return' && (
@@ -254,13 +315,9 @@ export function OperationForm({
             <Button type="submit" disabled={pending}>
               {pending
                 ? 'Сохраняем…'
-                : operation === 'return'
-                  ? 'Подтвердить возврат'
-                  : operation === 'settle'
-                    ? 'Подтвердить оплату'
-                    : operation === 'purchase'
-                      ? 'Записать покупку'
-                      : 'Подтвердить'}
+                : edit
+                  ? 'Сохранить исправление'
+                  : (confirmations[operation] ?? 'Подтвердить')}
             </Button>
             <Button type="button" variant="ghost" disabled={pending} onClick={close}>
               Отмена

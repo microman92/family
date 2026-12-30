@@ -35,6 +35,7 @@ function cleanTestLedger(ownerId, familyId, email) {
       select id from public.finance_transactions where family_id='${familyId}' and actor_user_id='${ownerId}';
     -- Keep append-only rules in place for every other session. Delete only this test ledger.
     set local session_replication_role=replica;
+    delete from public.finance_origins where transaction_id in (select id from disposable_tx);
     delete from public.finance_comments where transaction_id in (select id from disposable_tx);
     delete from private.purchase_commands where transaction_id in (select id from disposable_tx);
     delete from public.purchase_events where financial_tx_id in (select id from disposable_tx);
@@ -251,6 +252,47 @@ export async function verifyPurchaseBrowser({
     await comment.waitFor();
     assert.equal(await comment.count(), 1);
     await audit();
+    await page.goto(origin + '/finance/transactions?scope=family&category=transport');
+    const taxi = page.locator('li').filter({ hasText: 'Такси' });
+    await taxi.locator('summary').click();
+    await taxi.getByRole('button', { name: 'Изменить', exact: true }).click();
+    await page.getByLabel('Причина изменения').fill('Уточнение стоимости');
+    await page.locator('input[name=description]').fill('Поездка');
+    await amount.fill('6000');
+    await button('Сохранить исправление').click();
+    await waitText('Поездка');
+    await checkBalance(44000, 46000, 0);
+    const ride = page.locator('li').filter({ hasText: 'Поездка' });
+    await ride.locator('summary').click();
+    await button('Вернуть деньги').click();
+    await amount.fill('1000');
+    await page.getByLabel('Причина изменения').fill('Частичный возврат');
+    await audit();
+    await button('Подтвердить возврат').click();
+    await page.locator('small').filter({ hasText: 'Возврат ·' }).first().waitFor();
+    await checkBalance(45000, 45000, 0);
+    const report = page.getByRole('region', { name: 'Итоги по фильтрам' });
+    assert.match(await report.innerText(), /5\s000 сум/);
+    const csvURL = await report.getByRole('link', { name: 'Скачать CSV' }).getAttribute('href');
+    const csv = await page.request.get(new URL(csvURL, origin).href);
+    assert.equal(csv.status(), 200);
+    const content = await csv.text();
+    assert.ok(
+      content.includes('Частичный возврат') &&
+        content.includes('Уточнение стоимости') &&
+        !content.includes('Яблоки'),
+    );
+    assert.equal(content.trim().split('\r\n').length, 5);
+    assert.equal(
+      (await page.request.get(origin + '/api/v1/export?scope=family&to=bad')).status(),
+      400,
+    );
+    const privateCSV = await page.request.get(origin + '/api/v1/export?scope=private');
+    assert.equal(privateCSV.status(), 200);
+    assert.ok(!(await privateCSV.text()).includes('Поездка'));
+    await noOverflow();
+    console.log('PASS: edit, partial refund, report and scoped CSV at 320px.');
+
     await page.goto(origin + '/finance/transactions?scope=private');
     assert.equal(await page.getByText('Перевод между счетами', { exact: true }).count(), 0);
     console.log(

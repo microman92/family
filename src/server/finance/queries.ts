@@ -1,5 +1,5 @@
 import 'server-only';
-import type { JournalFilters } from './filters';
+import { sources, type JournalFilters } from './filters';
 import { z } from 'zod';
 import type { getCurrentUser } from '@/server/access/index.server';
 
@@ -14,9 +14,10 @@ const balance = z.object({
   used: z.boolean(),
   archived_at: z.string().nullable(),
 });
+const signed = z.string().regex(/^-?\d+$/);
 const activity = z.object({
   id: z.uuid(),
-  type: z.string(),
+  type: z.enum(['income', 'expense', 'transfer', 'opening', 'reversal']),
   occurred_at: z.string(),
   description: z.string().nullable(),
   event_id: z.uuid().nullable(),
@@ -31,12 +32,31 @@ const activity = z.object({
   reversed: z.boolean(),
   settled: z.boolean(),
   actor_user_id: z.uuid(),
-  source: z.enum(['manual', 'shopping']),
+  source: sources,
+  source_id: z.uuid(),
+  original_id: z.uuid().nullable(),
+  original_type: z.string().nullable(),
+  adjustment: z.enum(['replace', 'reverse', 'refund']).nullable(),
+  reason: z.string().nullable(),
+  refunded: z.string().regex(/^\d+$/),
+  category_ref: z.string().nullable(),
+  income: signed,
+  expense: signed,
+  cash_flow: signed,
   shopping_item_id: z.uuid().nullable(),
   category_name: z.string().nullable(),
   destination_name: z.string().nullable(),
   destination_id: z.uuid().nullable(),
   comments: z.array(z.object({ author: z.uuid(), body: z.string(), at: z.string() })),
+});
+export type JournalEntry = z.infer<typeof activity>;
+const reportSchema = z.object({
+  income: signed,
+  expense: signed,
+  cash_flow: signed,
+  count: z.number().int().nonnegative(),
+  timezone: z.string(),
+  entries: activity.array(),
 });
 export async function balances(client: Client, scope: Scope, scopeId: string) {
   const { data, error } = await client
@@ -65,30 +85,16 @@ export async function journal(
   filters: JournalFilters = {},
 ) {
   const start = (page - 1) * limit;
-  let query = client.rpc('find_finance_entries', {
+  const { data, error } = await client.rpc('finance_report', {
     scope_name: scope,
     scope_id: scopeId,
-    query_text: filters.q ?? null,
-    filter_account: filters.account ?? null,
+    filters,
+    page_start: start,
+    page_size: limit,
   });
-  if (filters.type) query = query.eq('type', filters.type);
-  if (filters.category) query = query.eq('category_ref', filters.category);
-  if (filters.author) query = query.eq('actor_user_id', filters.author);
-  if (filters.from) query = query.gte('occurred_at', filters.from + 'T00:00:00+05:00');
-  if (filters.to)
-    query = query.lt(
-      'occurred_at',
-      new Date(Date.parse(filters.to + 'T00:00:00+05:00') + 86400000).toISOString(),
-    );
-  const { data, error } = await query
-    .order('occurred_at', { ascending: false })
-    .order('created_at', { ascending: false })
-    .order('id', { ascending: false })
-    .range(start, start + limit);
-  const result = activity.array().safeParse(data);
-  return error || !result.success
-    ? null
-    : { entries: result.data.slice(0, limit), more: result.data.length > limit };
+  const result = reportSchema.safeParse(data);
+  if (error || !result.success) return null;
+  return { ...result.data, more: result.data.count > start + result.data.entries.length };
 }
 
 const choice = z.object({ id: z.string(), name: z.string(), type: z.enum(['income', 'expense']) });

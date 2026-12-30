@@ -1,8 +1,25 @@
 import { z } from 'zod';
 
+export const sourceNames = {
+  manual: 'Вручную',
+  shopping: 'Покупки',
+  recurring: 'Регулярные платежи',
+  debt: 'Долги',
+  goal: 'Цели',
+};
+export const operationNames = {
+  income: 'Доход',
+  expense: 'Расход',
+  transfer: 'Перевод',
+  opening: 'Начальный остаток',
+  reversal: 'Отмена',
+};
+export const sources = z.enum(['manual', 'shopping', 'recurring', 'debt', 'goal']);
 export const journalFilters = z
   .object({
     q: z.string().trim().max(100).optional(),
+    source: sources.optional(),
+    origin: z.uuid().optional(),
     account: z.uuid().optional(),
     type: z.enum(['income', 'expense', 'transfer', 'opening', 'reversal']).optional(),
     category: z

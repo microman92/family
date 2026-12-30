@@ -11,6 +11,8 @@ import type { AuthState } from '@/shared/lib/auth';
 
 const base = z.object({
   operation: z.enum([
+    'reverse',
+    'refund',
     'opening',
     'income',
     'expense',
@@ -20,6 +22,7 @@ const base = z.object({
     'return',
     'settle',
   ]),
+  reason: z.string().trim().min(1).max(300).optional(),
   scope: z.enum(['family', 'private']),
   scopeId: z.uuid(),
   requestId: z.uuid(),
@@ -43,6 +46,8 @@ const base = z.object({
   amount: z.string().optional(),
 });
 const messages = {
+  reverse: 'Операция отменена.',
+  refund: 'Возврат записан.',
   opening: 'Начальный остаток записан.',
   income: 'Доход записан.',
   transfer: 'Перевод выполнен.',
@@ -53,6 +58,9 @@ const messages = {
   settle: 'Долг погашен.',
 };
 const errors: Record<string, string> = {
+  'Invalid adjustment': 'Проверьте причину, сумму и дату исправления.',
+  'Invalid refund': 'Сумма больше остатка или дата возврата раньше расхода.',
+  'Already adjusted': 'По операции уже есть исправление или возврат. Обновите журнал.',
   'Invalid category': 'Проверьте категорию операции.',
   'Account archived': 'Восстановите счёт из архива перед операцией.',
   'Insufficient funds':
@@ -70,6 +78,9 @@ export async function recordOperation(form: FormData): Promise<AuthState> {
   if (!parsed.success) return invalid;
   const p = parsed.data;
   const op = p.operation;
+  const replace = !!p.source && ['opening', 'income', 'expense', 'transfer'].includes(op);
+  const adjust = replace || op === 'reverse' || op === 'refund';
+  if (adjust && (!p.source || !p.reason)) return { error: 'Укажите причину изменения.' };
   if (
     (op === 'purchase' && (!p.itemId || !p.version)) ||
     (['correct', 'return', 'settle'].includes(op) && !p.source) ||
@@ -83,7 +94,7 @@ export async function recordOperation(form: FormData): Promise<AuthState> {
   )
     return invalid;
   let amount: string | null = null;
-  if (op !== 'return' && op !== 'settle') {
+  if (op !== 'return' && op !== 'settle' && op !== 'reverse') {
     try {
       amount = parseMoneyUZS(p.amount ?? '').toString();
     } catch {
@@ -94,7 +105,24 @@ export async function recordOperation(form: FormData): Promise<AuthState> {
   try {
     const { client, user, familyId } = await requireCurrentFamilyCapability('finance.write');
     if (p.scopeId !== (p.scope === 'family' ? familyId : user.id)) return denied;
-    if (op === 'income' || op === 'expense' || op === 'transfer') {
+    if (adjust) {
+      const { error } = await client.rpc('adjust_finance', {
+        v: p.scope,
+        fam: p.scope === 'family' ? familyId : null,
+        target: p.source,
+        mode: replace ? 'replace' : op,
+        reason_text: p.reason,
+        request_key: p.requestId,
+        happened_at: op === 'reverse' ? null : p.occurredAt,
+        amount_uzs: amount,
+        account_ref: replace ? p.payment : null,
+        destination: p.destination ?? null,
+        category_ref: p.category ?? null,
+        label: p.description ?? (op === 'transfer' ? 'Перевод между счетами' : null),
+        comment_body: p.comment || null,
+      });
+      if (error) throw error;
+    } else if (op === 'income' || op === 'expense' || op === 'transfer') {
       if (p.payment === 'payable') return denied;
       const column = p.scope === 'family' ? 'family_id' : 'owner_user_id';
       if (p.payment !== 'cash') {
@@ -184,5 +212,5 @@ export async function recordOperation(form: FormData): Promise<AuthState> {
   }
   for (const path of ['/finance', '/finance/transactions', '/shopping', '/dashboard'])
     revalidatePath(path);
-  return { message: messages[op] };
+  return { message: replace ? 'Исправление сохранено.' : messages[op] };
 }

@@ -19,23 +19,28 @@ import {
   financeCategories,
   financeAuthors,
   readFilters,
+  operationNames,
+  sourceNames,
+  type JournalEntry,
 } from '@/server/finance/index.server';
-import { Filters, operationNames } from './journal-filters';
+import { Filters } from './journal-filters';
 import { OperationForm, ManageForm } from '@/features/finance';
 import styles from './finance.module.scss';
+
+function operationTag(entry: JournalEntry) {
+  if (entry.adjustment === 'refund') return 'Возврат';
+  if (entry.adjustment === 'reverse') return 'Сторно';
+  if (entry.reversed) return 'Отменено';
+  if (entry.adjustment === 'replace') return 'Исправление';
+  if (entry.kind === 'settlement') return 'Погашение долга';
+  if (entry.kind === 'reversal') return 'Отмена покупки';
+  if (entry.deferred) return entry.settled ? 'Долг погашен' : 'Оплата позже';
+  return entry.related_event_id ? 'Исправление' : entry.account;
+}
 
 function money(amount: string | bigint) {
   return BigInt(amount).toLocaleString('ru-RU') + ' сум';
 }
-const date = new Intl.DateTimeFormat('ru-RU', {
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-  timeZone: 'Asia/Tashkent',
-});
-
 export async function FinancePage({
   searchParams,
   history = false,
@@ -57,6 +62,15 @@ export async function FinancePage({
     financeCategories(client, scope, scopeId),
     financeAuthors(client, scope, user.id),
   ]);
+  const date = new Intl.DateTimeFormat('ru-RU', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: activity?.timezone ?? 'Asia/Tashkent',
+  });
+
   const accounts = paymentOptions(rows ?? []);
   const sum = (kind: string) =>
     (rows ?? []).filter((a) => a.kind === kind).reduce((total, a) => total + BigInt(a.balance), 0n);
@@ -64,8 +78,8 @@ export async function FinancePage({
   const manage = { scope, scopeId, save: manageFinance } as const;
   const assets = (rows ?? []).filter((a) => a.kind === 'asset');
   const archived = assets.filter((a) => a.archived_at);
-  const pagination =
-    '/finance/transactions?' + new URLSearchParams({ scope, ...filters }).toString();
+  const query = new URLSearchParams({ scope, ...filters }).toString();
+  const pagination = '/finance/transactions?' + query;
   const transactions = '/finance/transactions?scope=' + scope;
   const unused = accounts.filter((a) => !a.used);
   return (
@@ -217,6 +231,43 @@ export async function FinancePage({
             {!parsed.success && (
               <p role="alert">Проверьте даты и значения фильтров. Показан весь журнал.</p>
             )}
+            {history && parsed.success && (
+              <section className={styles.report} aria-label="Итоги по фильтрам">
+                <header>
+                  <h3>Итоги по фильтрам · {activity.count}</h3>
+                  {activity.count > 10000 ? (
+                    <small>Для выгрузки выберите до 10 000 операций.</small>
+                  ) : (
+                    activity.count > 0 && (
+                      <a href={'/api/v1/export?' + query} download>
+                        Скачать CSV
+                      </a>
+                    )
+                  )}
+                </header>
+                <dl>
+                  <div>
+                    <dt>Доходы</dt>
+                    <dd>{money(activity.income)}</dd>
+                  </div>
+                  <div>
+                    <dt>Расходы с учётом возвратов</dt>
+                    <dd>{money(activity.expense)}</dd>
+                  </div>
+                  <div>
+                    <dt>Изменение остатка</dt>
+                    <dd>
+                      {BigInt(activity.cash_flow) > 0n ? '+' : ''}
+                      {money(activity.cash_flow)}
+                    </dd>
+                  </div>
+                </dl>
+                <small>
+                  Учтены все страницы. Изменение остатка включает начальные суммы и движение денег
+                  по выбранным счетам.
+                </small>
+              </section>
+            )}
             {activity.entries.length === 0 && (
               <p className={styles.empty}>
                 {page > 1
@@ -228,25 +279,30 @@ export async function FinancePage({
             )}
             <ul>
               {activity.entries.map((entry) => {
-                const transfer = entry.type === 'transfer' && entry.source === 'manual';
+                const transfer =
+                  (entry.type === 'transfer' || entry.original_type === 'transfer') &&
+                  entry.source === 'manual';
+                const refundable = BigInt(entry.amount) - BigInt(entry.refunded);
+                const editableType =
+                  entry.source === 'manual' && entry.type !== 'reversal' && !entry.reversed
+                    ? entry.type
+                    : null;
+                const editAccounts =
+                  entry.type === 'opening'
+                    ? accounts.filter((a) => a.id === entry.account_id)
+                    : accounts;
+                const active =
+                  accounts.some((a) => a.id === entry.account_id) &&
+                  (!transfer || accounts.some((a) => a.id === entry.destination_id));
                 const direction = transfer ? entry.account + ' → ' + entry.destination_name : null;
                 const author = (id: string) => authors.get(id) ?? 'Бывший участник';
                 const purchase = entry.kind === 'purchase';
-                const credit = ['opening', 'income', 'reversal'].includes(entry.type);
-                const tag =
-                  entry.kind === 'settlement'
-                    ? 'Погашение долга'
-                    : entry.kind === 'reversal'
-                      ? 'Отмена покупки'
-                      : entry.reversed
-                        ? 'Отменено'
-                        : entry.deferred
-                          ? entry.settled
-                            ? 'Долг погашен'
-                            : 'Оплата позже'
-                          : entry.related_event_id
-                            ? 'Исправление'
-                            : entry.account;
+                const credit =
+                  entry.type === 'income' ||
+                  entry.type === 'opening' ||
+                  (entry.type === 'reversal' &&
+                    !['income', 'opening'].includes(entry.original_type ?? ''));
+                const tag = operationTag(entry);
                 const action = {
                   ...form,
                   source: entry.event_id ?? undefined,
@@ -270,7 +326,9 @@ export async function FinancePage({
                           {[
                             entry.quantity &&
                               Number(entry.quantity).toLocaleString('ru-RU') + ' ' + entry.unit,
-                            direction ?? tag,
+                            direction && (entry.reversed || entry.adjustment)
+                              ? direction + ' · ' + tag
+                              : (direction ?? tag),
                             entry.category_name,
                             date.format(new Date(entry.occurred_at)),
                           ]
@@ -288,7 +346,9 @@ export async function FinancePage({
                       <dl>
                         <div>
                           <dt>Тип</dt>
-                          <dd>{operationNames[entry.type]}</dd>
+                          <dd>
+                            {entry.adjustment === 'refund' ? 'Возврат' : operationNames[entry.type]}
+                          </dd>
                         </div>
                         <div>
                           <dt>Автор</dt>
@@ -296,12 +356,36 @@ export async function FinancePage({
                         </div>
                         <div>
                           <dt>Источник</dt>
-                          <dd>{entry.source === 'shopping' ? 'Покупки' : 'Вручную'}</dd>
+                          <dd>
+                            <Link
+                              href={
+                                transactions +
+                                '&source=' +
+                                entry.source +
+                                '&origin=' +
+                                entry.source_id
+                              }
+                            >
+                              {sourceNames[entry.source]} · Связанные операции
+                            </Link>
+                          </dd>
                         </div>
                         <div>
                           <dt>Счёт</dt>
                           <dd>{direction ?? entry.account}</dd>
                         </div>
+                        {entry.reason && (
+                          <div>
+                            <dt>Причина</dt>
+                            <dd>{entry.reason}</dd>
+                          </div>
+                        )}
+                        {entry.refunded !== '0' && (
+                          <div>
+                            <dt>Возвращено</dt>
+                            <dd>{money(entry.refunded)}</dd>
+                          </div>
+                        )}
                         {entry.category_name && (
                           <div>
                             <dt>Категория</dt>
@@ -318,7 +402,49 @@ export async function FinancePage({
                           {note.body}
                         </p>
                       ))}
-                      <ManageForm {...manage} id={entry.id} action="comment" />
+                      <div className={styles.controls}>
+                        <ManageForm {...manage} id={entry.id} action="comment" />
+                        {editableType && active && (
+                          <>
+                            {entry.refunded === '0' && (
+                              <>
+                                <OperationForm
+                                  {...form}
+                                  operation={editableType}
+                                  accounts={editAccounts}
+                                  source={entry.id}
+                                  payment={entry.account_id ?? undefined}
+                                  amount={entry.amount}
+                                  categories={categories}
+                                  edit={{
+                                    description: entry.description,
+                                    category: entry.category_ref,
+                                    destination: entry.destination_id,
+                                    occurredAt: entry.occurred_at,
+                                  }}
+                                />
+                                <OperationForm
+                                  {...form}
+                                  source={entry.id}
+                                  amount={entry.amount}
+                                  operation="reverse"
+                                />
+                              </>
+                            )}
+                            {entry.type === 'expense' && refundable > 0n && (
+                              <OperationForm
+                                {...form}
+                                source={entry.id}
+                                amount={refundable.toString()}
+                                operation="refund"
+                              />
+                            )}
+                          </>
+                        )}
+                      </div>
+                      {editableType && !active && (
+                        <p>Чтобы исправить операцию, восстановите счёт из архива.</p>
+                      )}
                     </details>
                     {purchase && !entry.reversed && (
                       <div className={styles.controls}>
@@ -349,7 +475,9 @@ export async function FinancePage({
                 {activity.more && <Link href={pagination + '&page=' + (page + 1)}>Старее</Link>}
               </nav>
             )}
-            {activity.entries.length > 0 && <small>Время указано по Ташкенту.</small>}
+            {activity.entries.length > 0 && (
+              <small>Часовой пояс журнала — {activity.timezone}.</small>
+            )}
           </section>
         </>
       )}
