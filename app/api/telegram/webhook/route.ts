@@ -2,9 +2,11 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import { NextResponse, type NextRequest } from 'next/server';
 import { codeFor, proofFor, digest, links, sendBotMessage } from '@/server/telegram/bot';
+import { assistant } from '@/server/telegram/assistant';
 import { z } from 'zod';
 
 export const runtime = 'nodejs';
+export const maxDuration = 90;
 const updateSchema = z.object({
   update_id: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
   message: z.object({
@@ -42,7 +44,10 @@ export async function POST(request: NextRequest) {
     return new NextResponse(null, { status: 400 });
   }
   const update = updateSchema.safeParse(parsed);
-  if (!update.success) return new NextResponse(null, { status: 200 });
+  if (!update.success) {
+    await assistant(parsed);
+    return new NextResponse(null, { status: 200 });
+  }
   const message = update.data.message;
   if (message.from.id !== message.chat.id) return new NextResponse(null, { status: 200 });
   const link = /^\/start(?:@[A-Za-z0-9_]+)?\s+link_([A-Za-z0-9_-]{32})$/.exec(message.text);
@@ -81,7 +86,10 @@ export async function POST(request: NextRequest) {
     return new NextResponse(null, { status: sent ? 200 : 500 });
   }
   const invite = /^\/start(?:@[A-Za-z0-9_]+)?\s+invite_([A-Za-z0-9_-]{32})$/.exec(message.text);
-  if (!invite?.[1]) return new NextResponse(null, { status: 200 });
+  if (!invite?.[1]) {
+    await assistant(parsed);
+    return new NextResponse(null, { status: 200 });
+  }
   // A Telegram retry must preserve the link already delivered for this update.
   const handoff = createHmac('sha256', token)
     .update(

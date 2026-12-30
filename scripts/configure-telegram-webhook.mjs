@@ -21,7 +21,11 @@ try {
   const response = await fetch(`https://api.telegram.org/bot${token}/setWebhook`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ url: webhookUrl, secret_token: secret, allowed_updates: ['message'] }),
+    body: JSON.stringify({
+      url: webhookUrl,
+      secret_token: secret,
+      allowed_updates: ['message', 'callback_query'],
+    }),
     signal: AbortSignal.timeout(10_000),
   });
   const result = await response.json();
