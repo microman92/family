@@ -6,7 +6,7 @@ export const metadata = { title: 'Главная' };
 export default async function Page() {
   let family;
   try {
-    family = await requireCurrentFamilyCapability('members.read');
+    family = await requireCurrentFamilyCapability('shopping.read');
   } catch (error) {
     if (!(error instanceof AccessDeniedError)) throw error;
   }

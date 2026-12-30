@@ -14,18 +14,32 @@ vi.mock('@/server/telegram/notifications', () => ({
   notifyShopping: mocks.notify,
 }));
 vi.mock('next/cache', () => ({ revalidatePath: mocks.revalidate }));
-vi.mock('next/navigation', () => ({ redirect: vi.fn() }));
+vi.mock('next/navigation', () => ({
+  redirect: (url: string) => {
+    throw new Error(url);
+  },
+}));
 vi.mock('@/server/access/index.server', () => ({
   AccessDeniedError: class extends Error {},
   getCurrentUser: mocks.actor,
   requireCurrentFamilyCapability: mocks.family,
 }));
-import { addShoppingPosition } from '../../src/server/shopping/actions';
+import {
+  addShoppingPosition,
+  updateShoppingItem,
+  saveShoppingCategory,
+  archiveShoppingCategory,
+} from '../../src/server/shopping/actions';
 
 const id = '00000000-0000-4000-8000-000000000123';
+const categoryQuery = {
+  eq: () => categoryQuery,
+  select: () => ({ maybeSingle: mocks.read }),
+};
 const client = {
   from: vi.fn(() => ({
     insert: mocks.insert,
+    update: () => categoryQuery,
     select: () => ({ eq: () => ({ maybeSingle: mocks.read }) }),
   })),
 };
@@ -45,13 +59,43 @@ function form() {
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.actor.mockResolvedValue({ client, user: { id: 'owner' } });
-  mocks.family.mockResolvedValue({ familyId: 'family' });
+  mocks.family.mockResolvedValue({ client, user: { id: 'owner' }, familyId: 'family' });
   mocks.insert.mockResolvedValue({ error: null });
   mocks.read.mockResolvedValue({ data: null, error: null });
 });
+describe('Изменение категорий', () => {
+  it('не подтверждает изменение недоступной или удалённой категории', async () => {
+    const data = form();
+    data.set('id', id);
+    data.set('name', 'Продукты');
+    data.set('icon', 'shopping');
+    for (const action of [saveShoppingCategory, archiveShoppingCategory]) {
+      await expect(action(data)).rejects.toThrow('/shopping?scope=family&error=save');
+    }
+    expect(mocks.revalidate).not.toHaveBeenCalled();
+    expect(mocks.read).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe('Добавление позиции', () => {
+  it('не изменяет список при пропущенной, неизвестной или неоднозначной области', async () => {
+    for (const choices of [[], ['unknown'], ['private', 'family']]) {
+      const data = form();
+      data.set('id', id);
+      data.set('version', '1');
+      data.delete('scope');
+      for (const value of choices) data.append('scope', value);
+      expect((await addShoppingPosition({}, data)).error).toBeTruthy();
+      expect(await updateShoppingItem(data)).toBe('invalid');
+    }
+    expect(mocks.family).not.toHaveBeenCalled();
+    expect(mocks.actor).not.toHaveBeenCalled();
+    expect(mocks.insert).not.toHaveBeenCalled();
+  });
   it('сохраняет категорию, дробное количество и неизвестную цену', async () => {
     expect(await addShoppingPosition({}, form())).toEqual({ message: 'Позиция добавлена.' });
+    expect(mocks.family).toHaveBeenCalledExactlyOnceWith('shopping.write');
+    expect(mocks.actor).not.toHaveBeenCalled();
     expect(mocks.insert).toHaveBeenCalledWith(
       expect.objectContaining({
         id,

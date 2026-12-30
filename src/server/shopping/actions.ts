@@ -12,6 +12,23 @@ import {
 } from '@/server/access/index.server';
 import type { AuthState } from '@/shared/lib/auth';
 
+function shoppingScope(form: FormData) {
+  const values = form.getAll('scope');
+  const scope = values[0];
+  return values.length === 1 && (scope === 'private' || scope === 'family') ? scope : null;
+}
+
+async function shoppingWriter(scope: 'family' | 'private') {
+  if (scope === 'family') return requireCurrentFamilyCapability('shopping.write');
+  return { ...(await getCurrentUser()), familyId: null };
+}
+
+function formScope(form: FormData) {
+  const scope = shoppingScope(form);
+  if (!scope) redirect('/shopping?error=fields');
+  return scope;
+}
+
 function parseShoppingFields(form: FormData) {
   const fields = z
     .object({
@@ -59,14 +76,14 @@ function parseShoppingFields(form: FormData) {
 }
 
 async function insertShoppingItem(form: FormData, requestId?: string): Promise<AuthState> {
-  const scope = form.get('scope') === 'private' ? 'private' : 'family';
+  const scope = shoppingScope(form);
+  if (!scope) return { error: 'Выберите список покупок.' };
   const fields = parseShoppingFields(form);
   if (!fields) return { error: 'Проверьте название, количество и остальные поля покупки.' };
-  const { client, user } = await getCurrentUser();
-  const family = scope === 'family' ? await requireCurrentFamilyCapability('members.read') : null;
+  const { client, user, familyId } = await shoppingWriter(scope);
   const values = {
     visibility: scope,
-    family_id: family?.familyId ?? null,
+    family_id: familyId,
     owner_user_id: scope === 'private' ? user.id : null,
     ...fields,
   };
@@ -102,9 +119,9 @@ async function insertShoppingItem(form: FormData, requestId?: string): Promise<A
         'Не удалось добавить покупку. Проверьте категорию и остальные поля, затем попробуйте снова.',
     };
   }
-  if (!error && family && botReady()) {
+  if (!error && familyId && botReady()) {
     after(async () => {
-      await notifyShopping(family.familyId, user.id).catch(() =>
+      await notifyShopping(familyId, user.id).catch(() =>
         console.warn('Не удалось отправить уведомление о покупке.'),
       );
     });
@@ -115,7 +132,7 @@ async function insertShoppingItem(form: FormData, requestId?: string): Promise<A
 }
 
 export async function addShoppingItem(form: FormData) {
-  const scope = form.get('scope') === 'private' ? 'private' : 'family';
+  const scope = formScope(form);
   if (!parseShoppingFields(form)) redirect(`/shopping?scope=${scope}&error=fields`);
   const state = await insertShoppingItem(form);
   if (state.error) redirect(`/shopping?scope=${scope}&error=save`);
@@ -124,11 +141,7 @@ export async function addShoppingItem(form: FormData) {
 
 export async function addShoppingPosition(_state: AuthState, form: FormData): Promise<AuthState> {
   const requestId = z.uuid().safeParse(form.get('requestId'));
-  if (
-    !requestId.success ||
-    !['family', 'private'].includes(String(form.get('scope'))) ||
-    !form.get('category')
-  )
+  if (!requestId.success || !shoppingScope(form) || !form.get('category'))
     return { error: 'Выберите категорию и повторите добавление.' };
   try {
     return await insertShoppingItem(form, requestId.data);
@@ -142,7 +155,8 @@ export async function addShoppingPosition(_state: AuthState, form: FormData): Pr
 export async function updateShoppingItem(
   form: FormData,
 ): Promise<'updated' | 'invalid' | 'conflict' | 'error'> {
-  const scope = form.get('scope') === 'private' ? 'private' : 'family';
+  const scope = shoppingScope(form);
+  if (!scope) return 'invalid';
   const fields = z
     .object({
       id: z.uuid(),
@@ -151,8 +165,7 @@ export async function updateShoppingItem(
     .safeParse({ id: form.get('id'), version: form.get('version') });
   const item = parseShoppingFields(form);
   if (!fields.success || !item) return 'invalid';
-  const { client, user } = await getCurrentUser();
-  const family = scope === 'family' ? await requireCurrentFamilyCapability('members.read') : null;
+  const { client, user, familyId } = await shoppingWriter(scope);
   let query = client
     .from('shopping_items')
     .update({ ...item, version: fields.data.version + 1 })
@@ -160,10 +173,7 @@ export async function updateShoppingItem(
     .eq('version', fields.data.version)
     .is('deleted_at', null)
     .eq('visibility', scope);
-  query =
-    scope === 'family'
-      ? query.eq('family_id', family!.familyId)
-      : query.eq('owner_user_id', user.id);
+  query = familyId !== null ? query.eq('family_id', familyId) : query.eq('owner_user_id', user.id);
   const { data, error } = await query.select('id').maybeSingle();
   if (error) return 'error';
   if (!data) return 'conflict';
@@ -178,14 +188,13 @@ export async function deleteShoppingItem(_state: AuthState, form: FormData): Pro
       version: z.coerce.number().int().positive().max(2147483646),
       scope: z.enum(['family', 'private']),
     })
-    .safeParse({ id: form.get('id'), version: form.get('version'), scope: form.get('scope') });
+    .safeParse({ id: form.get('id'), version: form.get('version'), scope: shoppingScope(form) });
   if (!fields.success) return { error: 'Не удалось определить позицию. Обновите список.' };
   try {
-    const { client, user } = await getCurrentUser();
     const { scope, id, version } = fields.data;
-    const family = scope === 'family' ? await requireCurrentFamilyCapability('members.read') : null;
+    const { client, user, familyId } = await shoppingWriter(scope);
     const scopeColumn = scope === 'family' ? 'family_id' : 'owner_user_id';
-    const scopeId = family?.familyId ?? user.id;
+    const scopeId = familyId ?? user.id;
     const { data, error } = await client
       .from('shopping_items')
       .update({ deleted_at: new Date().toISOString(), version: version + 1 })
@@ -219,7 +228,7 @@ export async function deleteShoppingItem(_state: AuthState, form: FormData): Pro
 }
 
 export async function saveShoppingCategory(form: FormData) {
-  const scope = form.get('scope') === 'private' ? 'private' : 'family';
+  const scope = formScope(form);
   const fields = z
     .object({
       id: z.union([z.literal(''), z.uuid()]),
@@ -234,14 +243,12 @@ export async function saveShoppingCategory(form: FormData) {
       color: form.get('color') || '',
     });
   if (!fields.success) redirect(`/shopping?scope=${scope}&error=fields`);
-  const { client, user } = await getCurrentUser();
-  const family = scope === 'family' ? await requireCurrentFamilyCapability('members.read') : null;
+  const { client, user, familyId } = await shoppingWriter(scope);
   const columns = {
     name: fields.data.name,
     icon: fields.data.icon,
     color: fields.data.color || null,
   };
-  let error;
   if (fields.data.id) {
     let query = client
       .from('shopping_categories')
@@ -249,40 +256,35 @@ export async function saveShoppingCategory(form: FormData) {
       .eq('id', fields.data.id)
       .eq('visibility', scope);
     query =
-      scope === 'family'
-        ? query.eq('family_id', family!.familyId)
-        : query.eq('owner_user_id', user.id);
-    ({ error } = await query);
+      familyId !== null ? query.eq('family_id', familyId) : query.eq('owner_user_id', user.id);
+    const result = await query.select('id').maybeSingle();
+    if (result.error || !result.data) redirect(`/shopping?scope=${scope}&error=save`);
   } else {
-    ({ error } = await client.from('shopping_categories').insert({
+    const { error } = await client.from('shopping_categories').insert({
       ...columns,
       visibility: scope,
-      family_id: family?.familyId ?? null,
+      family_id: familyId,
       owner_user_id: scope === 'private' ? user.id : null,
-    }));
+    });
+    if (error) redirect(`/shopping?scope=${scope}&error=save`);
   }
-  if (error) redirect(`/shopping?scope=${scope}&error=save`);
   revalidatePath('/shopping');
   redirect(`/shopping?scope=${scope}`);
 }
 
 export async function archiveShoppingCategory(form: FormData) {
-  const scope = form.get('scope') === 'private' ? 'private' : 'family';
+  const scope = formScope(form);
   const id = z.uuid().safeParse(form.get('id'));
   if (!id.success) redirect(`/shopping?scope=${scope}&error=fields`);
-  const { client, user } = await getCurrentUser();
-  const family = scope === 'family' ? await requireCurrentFamilyCapability('members.read') : null;
+  const { client, user, familyId } = await shoppingWriter(scope);
   let query = client
     .from('shopping_categories')
     .update({ archived_at: new Date().toISOString() })
     .eq('id', id.data)
     .eq('visibility', scope);
-  query =
-    scope === 'family'
-      ? query.eq('family_id', family!.familyId)
-      : query.eq('owner_user_id', user.id);
-  const { error } = await query;
-  if (error) redirect(`/shopping?scope=${scope}&error=save`);
+  query = familyId !== null ? query.eq('family_id', familyId) : query.eq('owner_user_id', user.id);
+  const { data, error } = await query.select('id').maybeSingle();
+  if (error || !data) redirect(`/shopping?scope=${scope}&error=save`);
   revalidatePath('/shopping');
   redirect(`/shopping?scope=${scope}`);
 }

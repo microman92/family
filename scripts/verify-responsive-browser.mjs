@@ -55,7 +55,7 @@ function checked(result, label) {
   return result.data;
 }
 
-try {
+async function verifyBrowser() {
   const created = checked(
     await admin.auth.admin.createUser({
       email,
@@ -435,6 +435,8 @@ try {
     'PASS: category horizontal scroll and keyboard, immediate filters, ordering and item hierarchy.',
   );
 
+  if (process.argv.includes('--shopping-only')) return;
+
   const routes = [
     '/dashboard',
     '/family',
@@ -676,11 +678,17 @@ try {
       2,
     ),
   );
+}
+
+try {
+  await verifyBrowser();
   if (failures.length)
     throw new Error(`Responsive audit found ${failures.length} issues:\n${failures.join('\n')}`);
-  console.log(
-    'PASS: 150 authenticated route/theme/width checks, long data, axe, menus and keyboard.',
-  );
+  if (!process.argv.includes('--shopping-only')) {
+    console.log(
+      'PASS: 150 authenticated route/theme/width checks, long data, axe, menus and keyboard.',
+    );
+  }
 } finally {
   if (browser) await browser.close();
   if (server?.pid) {

@@ -1,4 +1,4 @@
--- Called inside a transaction with the local-only ledger migration already loaded.
+-- Called inside a transaction with the ledger migrations already installed.
 select set_config('test.fin_admin', gen_random_uuid()::text, true),
        set_config('test.fin_member', gen_random_uuid()::text, true),
        set_config('test.fin_child', gen_random_uuid()::text, true),
@@ -6,6 +6,7 @@ select set_config('test.fin_admin', gen_random_uuid()::text, true),
        set_config('test.fin_family', gen_random_uuid()::text, true),
        set_config('test.fin_other_family', gen_random_uuid()::text, true),
        set_config('test.fin_shared', gen_random_uuid()::text, true),
+       set_config('test.fin_member_cash', gen_random_uuid()::text, true),
        set_config('test.fin_private', gen_random_uuid()::text, true),
        set_config('test.fin_other_tx', gen_random_uuid()::text, true),
        set_config('test.fin_account', gen_random_uuid()::text, true),
@@ -21,6 +22,8 @@ insert into public.family_members (family_id, user_id, role) values
   (current_setting('test.fin_family')::uuid, current_setting('test.fin_member')::uuid, 'member'),
   (current_setting('test.fin_family')::uuid, current_setting('test.fin_child')::uuid, 'child'),
   (current_setting('test.fin_other_family')::uuid, current_setting('test.fin_other')::uuid, 'admin');
+insert into public.finance_accounts (id, visibility, owner_user_id, name, kind, subtype)
+values (current_setting('test.fin_member_cash')::uuid, 'private', current_setting('test.fin_member')::uuid, 'Member cash', 'asset', 'cash');
 insert into public.finance_accounts (id, visibility, family_id, name, kind, subtype)
 values (current_setting('test.fin_account')::uuid, 'family', current_setting('test.fin_family')::uuid, 'Test cash', 'asset', 'cash'),
        (current_setting('test.fin_expense')::uuid, 'family', current_setting('test.fin_family')::uuid, 'Test expense', 'expense', 'expense_nominal');
@@ -108,6 +111,8 @@ do $$ begin
 end $$;
 select set_config('request.jwt.claim.sub', current_setting('test.fin_admin'), true);
 do $$ begin
+  if exists(select 1 from public.finance_accounts where id=current_setting('test.fin_member_cash')::uuid)
+    then raise exception 'FAIL: admin read member cash'; end if;
   if (select count(*) from public.finance_transactions) <> 2
      or (select count(*) from public.financial_audit) <> 1 then
     raise exception 'FAIL: finance owner access'; end if;
@@ -119,6 +124,9 @@ select set_config('request.jwt.claim.sub', current_setting('test.fin_member'), t
 do $$ begin
   if exists(select 1 from public.finance_transactions) or exists(select 1 from public.ledger_postings) then
     raise exception 'FAIL: removed member retains finance access'; end if;
+  if not exists(select 1 from public.finance_accounts where id=current_setting('test.fin_member_cash')::uuid)
+     or exists(select 1 from public.finance_accounts where family_id is not null)
+    then raise exception 'FAIL: removal changed personal account isolation'; end if;
 end $$;
 reset role;
 select 'PASS: local finance read-only RLS foundation';

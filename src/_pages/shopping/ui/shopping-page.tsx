@@ -32,7 +32,7 @@ export default async function Page({
   const { client, user } = await getCurrentUser();
   let familyId: string | null = null;
   try {
-    familyId = (await requireCurrentFamilyCapability('members.read')).familyId;
+    familyId = (await requireCurrentFamilyCapability('shopping.read')).familyId;
   } catch (error) {
     if (!(error instanceof AccessDeniedError)) throw error;
   }

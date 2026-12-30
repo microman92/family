@@ -6,6 +6,7 @@ select set_config('test.shop_a', gen_random_uuid()::text, true),
        set_config('test.shop_child', gen_random_uuid()::text, true),
        set_config('test.family_a', gen_random_uuid()::text, true),
        set_config('test.family_b', gen_random_uuid()::text, true),
+       set_config('test.member_item', gen_random_uuid()::text, true),
        set_config('test.private_item', gen_random_uuid()::text, true),
        set_config('test.family_item', gen_random_uuid()::text, true),
        set_config('test.other_item', gen_random_uuid()::text, true),
@@ -72,15 +73,39 @@ do $$ begin
   if not exists (select 1 from public.shopping_items where id=current_setting('test.family_item')::uuid)
      or exists (select 1 from public.shopping_items where id in (current_setting('test.private_item')::uuid, current_setting('test.other_item')::uuid)) then
     raise exception 'FAIL: member scope visibility'; end if;
+  insert into public.shopping_items (id, visibility, owner_user_id, title)
+    values (current_setting('test.member_item')::uuid, 'private', auth.uid(), 'Second owner');
+  update public.shopping_items set title='Not mine', version=version+1
+    where id=current_setting('test.private_item')::uuid;
+  if found then raise exception 'FAIL: member updated private item'; end if;
+  if exists(select 1 from public.shopping_categories where id=current_setting('test.private_category')::uuid)
+    then raise exception 'FAIL: member read private category'; end if;
+  begin
+    insert into public.shopping_items (visibility, owner_user_id, title)
+      values ('private', current_setting('test.shop_a')::uuid, 'Wrong owner');
+    raise exception 'FAIL: member inserted for another owner';
+  exception when insufficient_privilege then null; end;
   update public.shopping_items set title='Updated', version=version+1 where id=current_setting('test.family_item')::uuid;
   if not found then raise exception 'FAIL: member cannot update shared item'; end if;
   delete from public.shopping_items where id=current_setting('test.private_item')::uuid;
   if found then raise exception 'FAIL: member deleted private item'; end if;
 end $$;
+select set_config('request.jwt.claim.sub', current_setting('test.shop_a'), true);
+do $$ begin
+  if exists(select 1 from public.shopping_items where id=current_setting('test.member_item')::uuid)
+    then raise exception 'FAIL: admin read private item of another member'; end if;
+  delete from public.shopping_items where id=current_setting('test.member_item')::uuid;
+  if found then raise exception 'FAIL: admin deleted private item of another member'; end if;
+end $$;
 select set_config('request.jwt.claim.sub', current_setting('test.shop_child'), true);
 do $$ begin
   if exists (select 1 from public.shopping_items where id=current_setting('test.family_item')::uuid) then
     raise exception 'FAIL: child has unapproved shared access'; end if;
+  begin
+    insert into public.shopping_categories(visibility, family_id, name)
+      values ('family',current_setting('test.family_a')::uuid,'Child category');
+    raise exception 'FAIL: child changed shared categories';
+  exception when insufficient_privilege then null; end;
 end $$;
 reset role;
 update public.shopping_items set assigned_to=(select id from public.family_members where user_id=current_setting('test.shop_b')::uuid), version=version+1
@@ -91,6 +116,9 @@ select set_config('request.jwt.claim.sub', current_setting('test.shop_b'), true)
 do $$ begin
   if exists (select 1 from public.shopping_items where id=current_setting('test.family_item')::uuid) then
     raise exception 'FAIL: removed member retains access'; end if;
+  update public.shopping_items set title='Still mine', version=version+1
+    where id=current_setting('test.member_item')::uuid;
+  if not found then raise exception 'FAIL: removal locked personal shopping'; end if;
 end $$;
 do $$ begin
   update public.shopping_items set deleted_at=now(), version=version+1 where id=current_setting('test.family_item')::uuid;

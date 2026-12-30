@@ -1,7 +1,15 @@
 export type FamilyRole = 'admin' | 'member' | 'child';
-export type FamilyCapability = 'members.read' | 'family.manage' | 'finance.read' | 'finance.write';
+export type FamilyCapability =
+  | 'members.read'
+  | 'shopping.read'
+  | 'shopping.write'
+  | 'family.manage'
+  | 'finance.read'
+  | 'finance.write';
 
 const capabilities: Record<FamilyCapability, readonly FamilyRole[]> = {
+  'shopping.read': ['admin', 'member'],
+  'shopping.write': ['admin', 'member'],
   'members.read': ['admin', 'member'],
   'family.manage': ['admin'],
   'finance.read': ['admin', 'member'],

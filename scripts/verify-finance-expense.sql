@@ -52,6 +52,26 @@ reset role;
 drop trigger test_fail_financial_audit on public.financial_audit;
 drop function private.test_fail_financial_audit();
 set local role authenticated;
+-- Neither family administration nor knowledge of an account ID confers personal access.
+do $$ begin
+  begin
+    perform public.post_finance_expense(current_setting('test.fin_member_cash')::uuid,'1',gen_random_uuid(),now());
+    raise exception 'FAIL: admin spent another member private money';
+  exception when insufficient_privilege then null; end;
+end $$;
+do $$ declare actor text; begin
+  foreach actor in array array['test.fin_child','test.fin_member'] loop
+    perform set_config('request.jwt.claim.sub',current_setting(actor),true);
+    begin
+      perform public.ensure_finance_accounts('family',current_setting('test.fin_family')::uuid);
+      raise exception 'FAIL: % initialized shared accounts', actor;
+    exception when insufficient_privilege then null; end;
+    begin
+      perform public.post_finance_expense(current_setting('test.cash')::uuid,'1',gen_random_uuid(),now());
+      raise exception 'FAIL: % spent family money', actor;
+    exception when insufficient_privilege then null; end;
+  end loop;
+end $$;
 select set_config('request.jwt.claim.sub',current_setting('test.fin_other'),true);
 do $$ begin
   begin

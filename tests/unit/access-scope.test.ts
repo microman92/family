@@ -40,12 +40,16 @@ describe('Роли участников', () => {
     for (const role of ['admin', 'member'] as const) {
       expect(hasFamilyCapability(role, 'finance.read')).toBe(true);
       expect(hasFamilyCapability(role, 'finance.write')).toBe(true);
+      expect(hasFamilyCapability(role, 'shopping.read')).toBe(true);
+      expect(hasFamilyCapability(role, 'shopping.write')).toBe(true);
       expect(hasFamilyCapability(role, 'members.read')).toBe(true);
     }
     expect(hasFamilyCapability('admin', 'family.manage')).toBe(true);
     expect(hasFamilyCapability('member', 'family.manage')).toBe(false);
     for (const capability of [
       'members.read',
+      'shopping.read',
+      'shopping.write',
       'family.manage',
       'finance.read',
       'finance.write',

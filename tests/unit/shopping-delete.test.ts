@@ -42,7 +42,7 @@ beforeEach(() => {
   mocks.filter.mockReturnValue(writeQuery);
   mocks.update.mockReturnValue(writeQuery);
   mocks.actor.mockResolvedValue({ client, user: { id: 'owner' } });
-  mocks.family.mockResolvedValue({ familyId: 'current-family' });
+  mocks.family.mockResolvedValue({ client, user: { id: 'owner' }, familyId: 'current-family' });
   mocks.write.mockResolvedValue({ data: { id: 'item' }, error: null });
   mocks.read.mockResolvedValue({ data: null, error: null });
 });
@@ -75,7 +75,7 @@ describe('Удаление покупки', () => {
     expect(mocks.actor).not.toHaveBeenCalled();
   });
   it('обрабатывает отказ доступа и ошибку базы', async () => {
-    mocks.actor.mockRejectedValueOnce(new AccessDeniedError());
+    mocks.family.mockRejectedValueOnce(new AccessDeniedError());
     expect((await deleteShoppingItem({}, form())).error).toContain('Нет доступа');
     mocks.write.mockResolvedValue({ data: null, error: { code: '42501' } });
     expect((await deleteShoppingItem({}, form())).message).toBeUndefined();
