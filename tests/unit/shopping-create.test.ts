@@ -29,10 +29,13 @@ import {
   updateShoppingItem,
   saveShoppingCategory,
   archiveShoppingCategory,
+  restoreShoppingCategory,
 } from '../../src/server/shopping/actions';
 
 const id = '00000000-0000-4000-8000-000000000123';
 const categoryQuery = {
+  is: () => categoryQuery,
+  not: () => categoryQuery,
   eq: () => categoryQuery,
   select: () => ({ maybeSingle: mocks.read }),
 };
@@ -69,11 +72,11 @@ describe('Изменение категорий', () => {
     data.set('id', id);
     data.set('name', 'Продукты');
     data.set('icon', 'shopping');
-    for (const action of [saveShoppingCategory, archiveShoppingCategory]) {
+    for (const action of [saveShoppingCategory, archiveShoppingCategory, restoreShoppingCategory]) {
       await expect(action(data)).rejects.toThrow('/shopping?scope=family&error=save');
     }
     expect(mocks.revalidate).not.toHaveBeenCalled();
-    expect(mocks.read).toHaveBeenCalledTimes(2);
+    expect(mocks.read).toHaveBeenCalledTimes(3);
   });
 });
 

@@ -75,12 +75,27 @@ function parseShoppingFields(form: FormData) {
   };
 }
 
-async function insertShoppingItem(form: FormData, requestId?: string): Promise<AuthState> {
+async function insertShoppingItem(
+  form: FormData,
+  requestId?: string,
+  sourceId?: string,
+): Promise<AuthState> {
   const scope = shoppingScope(form);
   if (!scope) return { error: 'Выберите список покупок.' };
   const fields = parseShoppingFields(form);
   if (!fields) return { error: 'Проверьте название, количество и остальные поля покупки.' };
   const { client, user, familyId } = await shoppingWriter(scope);
+  // A stale tab must never copy an old family's draft into the user's new family.
+  if (sourceId) {
+    const { data, error } = await client
+      .from('shopping_items')
+      .select('id')
+      .eq('id', sourceId)
+      .eq('visibility', scope)
+      .eq(familyId ? 'family_id' : 'owner_user_id', familyId ?? user.id)
+      .maybeSingle();
+    if (error || !data) return { error: 'Исходная покупка недоступна. Обновите список.' };
+  }
   const values = {
     visibility: scope,
     family_id: familyId,
@@ -150,6 +165,15 @@ export async function addShoppingPosition(_state: AuthState, form: FormData): Pr
       return { error: 'Нет доступа к этому списку. Войдите снова или проверьте участие в семье.' };
     throw error;
   }
+}
+
+export async function copyShoppingItem(form: FormData): Promise<AuthState> {
+  const source = z.uuid().safeParse(form.get('id'));
+  const request = z.uuid().safeParse(form.get('requestId'));
+  if (!source.success || !request.success || source.data === request.data) {
+    return { error: 'Не удалось определить покупку. Обновите список.' };
+  }
+  return insertShoppingItem(form, request.data, source.data);
 }
 
 export async function updateShoppingItem(
@@ -253,6 +277,7 @@ export async function saveShoppingCategory(form: FormData) {
     let query = client
       .from('shopping_categories')
       .update(columns)
+      .is('archived_at', null)
       .eq('id', fields.data.id)
       .eq('visibility', scope);
     query =
@@ -272,19 +297,28 @@ export async function saveShoppingCategory(form: FormData) {
   redirect(`/shopping?scope=${scope}`);
 }
 
-export async function archiveShoppingCategory(form: FormData) {
+async function setCategoryArchived(form: FormData, archived: boolean) {
   const scope = formScope(form);
   const id = z.uuid().safeParse(form.get('id'));
   if (!id.success) redirect(`/shopping?scope=${scope}&error=fields`);
   const { client, user, familyId } = await shoppingWriter(scope);
   let query = client
     .from('shopping_categories')
-    .update({ archived_at: new Date().toISOString() })
+    .update({ archived_at: archived ? new Date().toISOString() : null })
     .eq('id', id.data)
     .eq('visibility', scope);
+  query = archived ? query.is('archived_at', null) : query.not('archived_at', 'is', null);
   query = familyId !== null ? query.eq('family_id', familyId) : query.eq('owner_user_id', user.id);
   const { data, error } = await query.select('id').maybeSingle();
   if (error || !data) redirect(`/shopping?scope=${scope}&error=save`);
   revalidatePath('/shopping');
   redirect(`/shopping?scope=${scope}`);
+}
+
+export async function archiveShoppingCategory(form: FormData) {
+  return setCategoryArchived(form, true);
+}
+
+export async function restoreShoppingCategory(form: FormData) {
+  return setCategoryArchived(form, false);
 }

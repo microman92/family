@@ -11,10 +11,15 @@ import {
   deleteShoppingItem,
   saveShoppingCategory,
   archiveShoppingCategory,
+  restoreShoppingCategory,
 } from '@/server/shopping/index.server';
 import { Button, Icon, PageHeading } from '@/shared/ui';
 import { calculatePlan } from '@/server/modules/shopping/domain/plan';
 import styles from './shopping.module.scss';
+
+function customIcon(name?: string) {
+  return name === 'home' || name === 'notes' || name === 'goal' ? name : 'shopping';
+}
 
 export default async function Page({
   searchParams,
@@ -66,14 +71,16 @@ export default async function Page({
     .order('name');
   const categoryQuery = client
     .from('shopping_categories')
-    .select('id,name,icon,color')
-    .eq('visibility', selected)
-    .is('archived_at', null);
-  const { data: categories, error: categoriesError } = await (
+    .select('id,name,icon,color,archived_at')
+    .eq('visibility', selected);
+  const { data: allCategories, error: categoriesError } = await (
     selected === 'family'
       ? categoryQuery.eq('family_id', familyId!)
       : categoryQuery.eq('owner_user_id', user.id)
   ).order('name');
+  const categories = allCategories?.filter((category) => !category.archived_at);
+  const archived = allCategories?.filter((category) => category.archived_at) ?? [];
+  const categoriesById = new Map(allCategories?.map((category) => [category.id, category]));
   const { data: members, error: membersError } =
     selected === 'family' ? await client.rpc('family_roster') : { data: [], error: null };
   query =
@@ -175,175 +182,187 @@ export default async function Page({
                       : `Известная сумма: ${plan.amount} сум${plan.unknown > 0 ? ` · Без цены: ${plan.unknown}` : ''}`}
                   </p>
                   <ul className={styles.list}>
-                    {items.map((item) => (
-                      <li key={item.id}>
-                        <div>
-                          <div className={styles.itemHeading}>
-                            <span className={styles.itemTitle}>
-                              <span className={styles.itemIcon}>
-                                <Icon name="shopping" size={17} />
-                              </span>
-                              <span>{item.title}</span>
-                            </span>
-                            <ShoppingDelete
-                              key={item.version}
-                              id={item.id}
-                              title={item.title}
-                              version={item.version}
-                              scope={selected}
-                              remove={deleteShoppingItem}
-                            />
-                          </div>
-                          <small className={styles.itemMeta}>
-                            {item.preset_id
-                              ? (presets?.find((preset) => preset.id === item.preset_id)?.name ??
-                                'Без категории')
-                              : item.category_id
-                                ? (categories?.find((category) => category.id === item.category_id)
-                                    ?.name ?? 'Архивная категория')
-                                : 'Без категории'}{' '}
-                            · {item.planned_qty} {item.unit} ·{' '}
-                            {item.planned_unit_price === null
-                              ? 'Цена не указана'
-                              : `${item.planned_unit_price} сум за единицу`}
-                            {item.priority === 'urgent' && ' · Срочно'}
-                            {item.big_purchase && ' · Крупная'}
-                            {item.due_date && ` · До ${item.due_date}`}
-                            {item.assigned_to &&
-                              ` · ${members?.find((member: { member_id: string }) => member.member_id === item.assigned_to)?.display_name ?? 'Участник недоступен'}`}
-                          </small>
-                          <details className={styles.edit}>
-                            <summary>Редактировать</summary>
-                            <ShoppingEditForm key={item.version}>
-                              <input type="hidden" name="scope" value={selected} />
-                              <input type="hidden" name="id" value={item.id} />
-                              <input type="hidden" name="version" value={item.version} />
-                              <label>
-                                Название
-                                <input
-                                  name="title"
-                                  defaultValue={item.title}
-                                  maxLength={200}
-                                  required
-                                />
-                              </label>
-                              <label>
-                                Количество
-                                <input
-                                  name="qty"
-                                  type="number"
-                                  min="0.001"
-                                  max="999999999"
-                                  step="0.001"
-                                  defaultValue={item.planned_qty}
-                                  required
-                                />
-                              </label>
-                              <label>
-                                Единица
-                                <input
-                                  name="unit"
-                                  maxLength={24}
-                                  defaultValue={item.unit}
-                                  required
-                                />
-                              </label>
-                              <label>
-                                Цена за единицу, сум
-                                <input
-                                  name="price"
-                                  type="number"
-                                  min="0"
-                                  max="999999999999"
-                                  step="1"
-                                  defaultValue={item.planned_unit_price ?? ''}
-                                />
-                              </label>
-                              <label>
-                                Категория
-                                <select
-                                  name="category"
-                                  defaultValue={
-                                    item.category_id
-                                      ? `custom:${item.category_id}`
-                                      : item.preset_id
-                                        ? `preset:${item.preset_id}`
-                                        : ''
+                    {items.map((item) => {
+                      const custom = categoriesById.get(item.category_id);
+                      return (
+                        <li key={item.id}>
+                          <div>
+                            <div className={styles.itemHeading}>
+                              <span className={styles.itemTitle}>
+                                <span
+                                  className={styles.itemIcon}
+                                  style={
+                                    custom?.color
+                                      ? { borderBottom: `3px solid ${custom.color}` }
+                                      : undefined
                                   }
                                 >
-                                  <option value="">Без категории</option>
-                                  {presets?.map((preset) => (
-                                    <option key={preset.id} value={`preset:${preset.id}`}>
-                                      {preset.name}
-                                    </option>
-                                  ))}
-                                  {categories?.map((category) => (
-                                    <option key={category.id} value={`custom:${category.id}`}>
-                                      {category.name}
-                                    </option>
-                                  ))}
-                                  {item.category_id &&
-                                    !categories?.some(
-                                      (category) => category.id === item.category_id,
-                                    ) && (
-                                      <option value={`custom:${item.category_id}`}>
-                                        Архивная категория
-                                      </option>
-                                    )}
-                                </select>
-                              </label>
-                              <label>
-                                Срочность
-                                <select name="priority" defaultValue={item.priority}>
-                                  <option value="normal">Обычная</option>
-                                  <option value="urgent">Срочно</option>
-                                </select>
-                              </label>
-                              <input type="hidden" name="location" value={item.location ?? ''} />
-                              <label>
-                                Дата
-                                <input name="due" type="date" defaultValue={item.due_date ?? ''} />
-                              </label>
-                              {selected === 'family' && (
+                                  <Icon name={customIcon(custom?.icon)} size={17} />
+                                </span>
+                                <span>{item.title}</span>
+                              </span>
+                              <ShoppingDelete
+                                key={item.version}
+                                id={item.id}
+                                title={item.title}
+                                version={item.version}
+                                scope={selected}
+                                remove={deleteShoppingItem}
+                              />
+                            </div>
+                            <small className={styles.itemMeta}>
+                              {item.preset_id
+                                ? (presets?.find((preset) => preset.id === item.preset_id)?.name ??
+                                  'Без категории')
+                                : item.category_id
+                                  ? custom
+                                    ? custom.name + (custom.archived_at ? ' (в архиве)' : '')
+                                    : 'Архивная категория'
+                                  : 'Без категории'}{' '}
+                              · {item.planned_qty} {item.unit} ·{' '}
+                              {item.planned_unit_price === null
+                                ? 'Цена не указана'
+                                : `${item.planned_unit_price} сум за единицу`}
+                              {item.priority === 'urgent' && ' · Срочно'}
+                              {item.big_purchase && ' · Крупная'}
+                              {item.due_date && ` · До ${item.due_date}`}
+                              {item.assigned_to &&
+                                ` · ${members?.find((member: { member_id: string }) => member.member_id === item.assigned_to)?.display_name ?? 'Участник недоступен'}`}
+                            </small>
+                            <details className={styles.edit}>
+                              <summary>Редактировать</summary>
+                              <ShoppingEditForm key={item.version}>
+                                <input type="hidden" name="scope" value={selected} />
+                                <input type="hidden" name="id" value={item.id} />
+                                <input type="hidden" name="version" value={item.version} />
                                 <label>
-                                  Ответственный
-                                  <select name="assigned" defaultValue={item.assigned_to ?? ''}>
-                                    <option value="">Не назначен</option>
-                                    {members?.map(
-                                      (member: { member_id: string; display_name: string }) => (
-                                        <option key={member.member_id} value={member.member_id}>
-                                          {member.display_name}
-                                        </option>
-                                      ),
-                                    )}
-                                    {item.assigned_to &&
-                                      !members?.some(
-                                        (member: { member_id: string }) =>
-                                          member.member_id === item.assigned_to,
+                                  Название
+                                  <input
+                                    name="title"
+                                    defaultValue={item.title}
+                                    maxLength={200}
+                                    required
+                                  />
+                                </label>
+                                <label>
+                                  Количество
+                                  <input
+                                    name="qty"
+                                    type="number"
+                                    min="0.001"
+                                    max="999999999"
+                                    step="0.001"
+                                    defaultValue={item.planned_qty}
+                                    required
+                                  />
+                                </label>
+                                <label>
+                                  Единица
+                                  <input
+                                    name="unit"
+                                    maxLength={24}
+                                    defaultValue={item.unit}
+                                    required
+                                  />
+                                </label>
+                                <label>
+                                  Цена за единицу, сум
+                                  <input
+                                    name="price"
+                                    type="number"
+                                    min="0"
+                                    max="999999999999"
+                                    step="1"
+                                    defaultValue={item.planned_unit_price ?? ''}
+                                  />
+                                </label>
+                                <label>
+                                  Категория
+                                  <select
+                                    name="category"
+                                    defaultValue={
+                                      item.category_id
+                                        ? `custom:${item.category_id}`
+                                        : item.preset_id
+                                          ? `preset:${item.preset_id}`
+                                          : ''
+                                    }
+                                  >
+                                    <option value="">Без категории</option>
+                                    {presets?.map((preset) => (
+                                      <option key={preset.id} value={`preset:${preset.id}`}>
+                                        {preset.name}
+                                      </option>
+                                    ))}
+                                    {categories?.map((category) => (
+                                      <option key={category.id} value={`custom:${category.id}`}>
+                                        {category.name}
+                                      </option>
+                                    ))}
+                                    {item.category_id &&
+                                      !categories?.some(
+                                        (category) => category.id === item.category_id,
                                       ) && (
-                                        <option value={item.assigned_to} disabled>
-                                          Участник недоступен — выберите другого
+                                        <option value={`custom:${item.category_id}`}>
+                                          {custom?.name ?? 'Категория'} (в архиве)
                                         </option>
                                       )}
                                   </select>
                                 </label>
-                              )}
-                              <label className={styles.checkbox}>
-                                <input
-                                  name="big"
-                                  type="checkbox"
-                                  defaultChecked={item.big_purchase}
-                                />{' '}
-                                Крупная покупка
-                              </label>
-                              <Button type="submit" variant="outline">
-                                Сохранить
-                              </Button>
-                            </ShoppingEditForm>
-                          </details>
-                        </div>
-                      </li>
-                    ))}
+                                <label>
+                                  Срочность
+                                  <select name="priority" defaultValue={item.priority}>
+                                    <option value="normal">Обычная</option>
+                                    <option value="urgent">Срочно</option>
+                                  </select>
+                                </label>
+                                <input type="hidden" name="location" value={item.location ?? ''} />
+                                <label>
+                                  Дата
+                                  <input
+                                    name="due"
+                                    type="date"
+                                    defaultValue={item.due_date ?? ''}
+                                  />
+                                </label>
+                                {selected === 'family' && (
+                                  <label>
+                                    Ответственный
+                                    <select name="assigned" defaultValue={item.assigned_to ?? ''}>
+                                      <option value="">Не назначен</option>
+                                      {members?.map(
+                                        (member: { member_id: string; display_name: string }) => (
+                                          <option key={member.member_id} value={member.member_id}>
+                                            {member.display_name}
+                                          </option>
+                                        ),
+                                      )}
+                                      {item.assigned_to &&
+                                        !members?.some(
+                                          (member: { member_id: string }) =>
+                                            member.member_id === item.assigned_to,
+                                        ) && (
+                                          <option value={item.assigned_to} disabled>
+                                            Участник недоступен — выберите другого
+                                          </option>
+                                        )}
+                                    </select>
+                                  </label>
+                                )}
+                                <label className={styles.checkbox}>
+                                  <input
+                                    name="big"
+                                    type="checkbox"
+                                    defaultChecked={item.big_purchase}
+                                  />{' '}
+                                  Крупная покупка
+                                </label>
+                              </ShoppingEditForm>
+                            </details>
+                          </div>
+                        </li>
+                      );
+                    })}
                   </ul>
                 </>
               ) : (
@@ -373,6 +392,7 @@ export default async function Page({
                     value: `custom:${category.id}`,
                     name: category.name,
                     icon: category.icon,
+                    color: category.color,
                   })),
                 ]}
                 members={members ?? []}
@@ -407,14 +427,7 @@ export default async function Page({
                     <div key={category.id} className={styles.categoryRow}>
                       <span className={styles.categoryIcon}>
                         <span style={{ color: category.color ?? undefined }}>
-                          <Icon
-                            name={
-                              (['shopping', 'home', 'notes', 'goal'].includes(category.icon)
-                                ? category.icon
-                                : 'shopping') as 'shopping' | 'home' | 'notes' | 'goal'
-                            }
-                            size={18}
-                          />
+                          <Icon name={customIcon(category.icon)} size={18} />
                         </span>
                         {category.name}
                       </span>
@@ -455,6 +468,28 @@ export default async function Page({
                       </form>
                     </div>
                   ))}
+                  {archived.length > 0 && (
+                    <details className={styles.archive}>
+                      <summary>Архив категорий ({archived.length})</summary>
+                      {archived.map((category) => (
+                        <form key={category.id} action={restoreShoppingCategory}>
+                          <input type="hidden" name="scope" value={selected} />
+                          <input type="hidden" name="id" value={category.id} />
+                          <span className={styles.categoryIcon}>
+                            <Icon name={customIcon(category.icon)} size={18} />
+                            {category.name}
+                          </span>
+                          <Button
+                            type="submit"
+                            variant="outline"
+                            aria-label={`Восстановить категорию «${category.name}»`}
+                          >
+                            Восстановить
+                          </Button>
+                        </form>
+                      ))}
+                    </details>
+                  )}
                 </details>
               </section>
             )}

@@ -1,11 +1,32 @@
-.error {
+.error,
+.conflict {
   grid-column: 1 / -1;
-  width: 100%;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.error {
   color: var(--destructive);
-  font-size: 13px;
+}
+.conflict {
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--background);
+  border: 1px solid var(--border);
+  strong {
+    display: block;
+    margin-bottom: 4px;
+  }
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
   button {
-    color: inherit;
-    text-decoration: underline;
-    cursor: pointer;
+    min-height: 44px;
+    white-space: normal;
+    height: auto;
   }
 }

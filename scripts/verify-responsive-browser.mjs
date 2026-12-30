@@ -1,3 +1,4 @@
+import { verifyShoppingCollaboration } from './verify-shopping-collaboration.mjs';
 import { verifyInvitations } from './verify-invitations.mjs';
 import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
@@ -435,7 +436,20 @@ async function verifyBrowser() {
     'PASS: category horizontal scroll and keyboard, immediate filters, ordering and item hierarchy.',
   );
 
-  if (process.argv.includes('--shopping-only')) return;
+  if (process.argv.includes('--shopping-only')) {
+    await verifyShoppingCollaboration({
+      browser,
+      owner: page,
+      admin,
+      client,
+      familyId,
+      invitedUserIds,
+      origin,
+      checked,
+      failures,
+    });
+    return;
+  }
 
   const routes = [
     '/dashboard',

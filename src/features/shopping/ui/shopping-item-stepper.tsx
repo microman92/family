@@ -22,7 +22,7 @@ import type { AuthState } from '@/shared/lib/auth';
 import { suggestShoppingUnit } from '../model/suggest-unit';
 import styles from './shopping-item-stepper.module.scss';
 
-type Category = { value: string; name: string; icon: string };
+type Category = { value: string; name: string; icon: string; color?: string | null };
 
 const presetIcons: Record<string, typeof Apple> = {
   'preset:food': Apple,
@@ -333,7 +333,10 @@ export function ShoppingItemStepper({
                 focusNext.current = true;
               }}
             >
-              <span className={styles.categoryIcon}>
+              <span
+                className={styles.categoryIcon}
+                style={item.color ? { borderBottom: `3px solid ${item.color}` } : undefined}
+              >
                 <CategoryIcon item={item} />
               </span>
               <span>{item.name}</span>
