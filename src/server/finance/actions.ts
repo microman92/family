@@ -61,6 +61,7 @@ const errors: Record<string, string> = {
   'Invalid adjustment': 'Проверьте причину, сумму и дату исправления.',
   'Invalid refund': 'Сумма больше остатка или дата возврата раньше расхода.',
   'Already adjusted': 'По операции уже есть исправление или возврат. Обновите журнал.',
+  'Purchase financed': 'Покупка привязана к договору. Откройте раздел «Долги».',
   'Invalid category': 'Проверьте категорию операции.',
   'Account archived': 'Восстановите счёт из архива перед операцией.',
   'Insufficient funds':
@@ -214,6 +215,7 @@ export async function recordOperation(form: FormData): Promise<AuthState> {
     '/finance',
     '/finance/transactions',
     '/finance/budgets',
+    '/finance/debts',
     '/shopping',
     '/dashboard',
   ])

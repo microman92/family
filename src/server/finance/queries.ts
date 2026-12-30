@@ -17,7 +17,7 @@ const balance = z.object({
 const signed = z.string().regex(/^-?\d+$/);
 const activity = z.object({
   id: z.uuid(),
-  type: z.enum(['income', 'expense', 'transfer', 'opening', 'reversal']),
+  type: z.enum(['income', 'expense', 'transfer', 'opening', 'reversal', 'debt']),
   occurred_at: z.string(),
   description: z.string().nullable(),
   event_id: z.uuid().nullable(),

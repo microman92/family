@@ -35,6 +35,9 @@ function cleanTestLedger(ownerId, familyId, email) {
       select id from public.finance_transactions where family_id='${familyId}' and actor_user_id='${ownerId}';
     -- Keep append-only rules in place for every other session. Delete only this test ledger.
     set local session_replication_role=replica;
+    delete from public.debt_payment_allocations where financial_tx_id in (select id from disposable_tx);
+    delete from public.debt_schedule where debt_id in (select id from public.debts where family_id='${familyId}');
+    delete from public.debts where family_id='${familyId}';
     delete from public.budget_changes where budget_id in (select id from public.budgets where family_id='${familyId}');
     delete from public.budgets where family_id='${familyId}';
     delete from public.finance_origins where transaction_id in (select id from disposable_tx);
@@ -93,6 +96,70 @@ export async function verifyPurchaseBrowser({
   };
   page.setDefaultTimeout(9000);
   try {
+    if (process.argv.includes('--debts-only')) {
+      const url = origin + '/finance/debts?scope=family';
+      await page.setViewportSize({ width: 320, height: 810 });
+      await page.goto(url);
+      await button('Новый договор').click();
+      await page.getByLabel('Кому должны').fill('Тестовый кредит');
+      await page.getByLabel('Первый взнос').fill('2030-01-31');
+      await page.getByLabel('Число ежемесячных взносов').fill('3');
+      const setParts = async (principal, interest, fee) => {
+        for (const [name, value] of Object.entries({ principal, interest, fee }))
+          await page.locator('input[name=' + name + ']').fill(String(value));
+      };
+      const submitDebt = async (label) => {
+        const pending = page.waitForResponse(
+          (r) => r.request().method() === 'POST' && r.url().includes('/api/v1/finance/debts'),
+        );
+        await button(label).click();
+        const result = await pending;
+        assert.equal(result.status(), 200, await result.text());
+      };
+      await setParts(60000, 6000, 900);
+      await audit();
+      await submitDebt('Сохранить договор');
+      await button('Внести платёж').waitFor();
+      await checkBalance(60000, 0, 0);
+      await page.goto(finance);
+      await button('Записать расход').click();
+      await page.locator('input[name=description]').fill('Покупка на заёмные деньги');
+      await page.locator('select[name=category]').selectOption('food');
+      await amount.fill('10000');
+      await button('Подтвердить').click();
+      await waitText('Покупка на заёмные деньги');
+      await checkBalance(50000, 10000, 0);
+      await page.getByRole('link', { name: 'Долги и кредиты' }).click();
+      await button('Внести платёж').click();
+      await setParts(10000, 2000, 300);
+      await submitDebt('Подтвердить платёж');
+      await waitText('История платежей · 1');
+      await checkBalance(37700, 12300, 0);
+      await page.getByText('График · 3', { exact: true }).click();
+      await page.getByText(/Частично оплачено/).waitFor();
+      await audit();
+      const book = async () =>
+        await (await page.request.get(origin + '/api/v1/finance/debts?scope=family')).json();
+      const partial = await book();
+      assert.equal(partial.debts[0].balance, '50000');
+      assert.equal(new Set(partial.events.map((e) => e.source_id)).size, 3);
+      await page.goto(origin + '/calendar');
+      const dates = page.getByRole('region', { name: 'Взносы по договорам' });
+      await dates.getByRole('link', { name: 'Тестовый кредит' }).first().waitFor();
+      assert.equal(await dates.getByRole('link', { name: 'Тестовый кредит' }).count(), 3);
+      await dates.getByRole('link', { name: 'Тестовый кредит' }).first().click();
+      await button('Внести платёж').waitFor();
+      await page.goto(origin + '/finance/transactions?scope=family&source=debt');
+      await page.getByText('Взнос · Тестовый кредит', { exact: true }).waitFor();
+      await noOverflow();
+      await page.goto(origin + '/finance/debts?scope=private');
+      await button('Новый договор').waitFor();
+      assert.equal(await page.getByText('Тестовый кредит', { exact: true }).count(), 0);
+      console.log(
+        'PASS: loan, spending, principal, interest, fee, calendar, journal, mobile and privacy.',
+      );
+      return;
+    }
     const product = checked(
       await client
         .from('shopping_items')

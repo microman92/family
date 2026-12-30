@@ -1,6 +1,40 @@
+import Link from 'next/link';
+import { PageHeading } from '@/shared/ui';
 import { SectionPage } from '@/_pages/section';
+import { DebtDates } from '@/_pages/finance';
+import { AccessDeniedError, requireCurrentFamilyCapability } from '@/server/access/index.server';
+import { loadDebts } from '@/server/debts/index.server';
 
 export const metadata = { title: 'Календарь' };
-export default function Page() {
-  return <SectionPage section="calendar" />;
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<{ scope?: string }>;
+}) {
+  const scope = (await searchParams).scope === 'private' ? 'private' : 'family';
+  let ctx;
+  try {
+    ctx = await requireCurrentFamilyCapability('finance.read');
+  } catch (error) {
+    if (!(error instanceof AccessDeniedError)) throw error;
+  }
+  if (!ctx) return <SectionPage section="calendar" />;
+  const book = await loadDebts(ctx, scope);
+  return (
+    <>
+      <PageHeading
+        title="Календарь"
+        description={scope === 'private' ? 'Личные платежи' : 'Семейные платежи'}
+      >
+        <Link href={'/calendar?scope=' + (scope === 'private' ? 'family' : 'private')}>
+          {scope === 'private' ? 'Семейные платежи' : 'Личные платежи'}
+        </Link>
+      </PageHeading>
+      {book ? (
+        <DebtDates scope={scope} book={book} />
+      ) : (
+        <p role="alert">Не удалось загрузить график.</p>
+      )}
+    </>
+  );
 }

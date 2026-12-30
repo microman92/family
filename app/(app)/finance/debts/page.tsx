@@ -1,8 +1,3 @@
-import { SectionPage } from '@/_pages/section';
-import { requireFinancePageAccess } from '@/server/access/index.server';
-
+import { DebtsPage } from '@/_pages/finance';
 export const metadata = { title: 'Долги' };
-export default async function Page() {
-  await requireFinancePageAccess();
-  return <SectionPage section="debts" />;
-}
+export default DebtsPage;

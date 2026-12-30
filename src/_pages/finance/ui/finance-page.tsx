@@ -75,6 +75,12 @@ export async function FinancePage({
     timeZone: activity?.timezone ?? 'Asia/Tashkent',
   });
 
+  const deferredIds =
+    activity?.entries.flatMap((e) => (e.deferred && e.event_id ? [e.event_id] : [])) ?? [];
+  const linked = deferredIds.length
+    ? await client.from('debts').select('id,purchase_event_id').in('purchase_event_id', deferredIds)
+    : null;
+  const debts = new Map(linked?.data?.map((d) => [d.purchase_event_id, d.id]));
   const accounts = paymentOptions(rows ?? []);
   const sum = (kind: string) =>
     (rows ?? []).filter((a) => a.kind === kind).reduce((total, a) => total + BigInt(a.balance), 0n);
@@ -107,7 +113,7 @@ export async function FinancePage({
           Личное
         </Link>
       </nav>
-      {!rows || !activity || !categories ? (
+      {!rows || !activity || !categories || linked?.error ? (
         <p role="alert">Не удалось загрузить журнал. Обновите страницу.</p>
       ) : (
         <>
@@ -136,6 +142,9 @@ export async function FinancePage({
           )}
           {!history && (
             <div className={styles.controls}>
+              <Button asChild variant="outline">
+                <Link href={'/finance/debts?scope=' + scope}>Долги и кредиты</Link>
+              </Button>
               {unused.length > 0 && (
                 <OperationForm {...form} accounts={unused} operation="opening" />
               )}
@@ -289,7 +298,10 @@ export async function FinancePage({
                   entry.source === 'manual';
                 const refundable = BigInt(entry.amount) - BigInt(entry.refunded);
                 const editableType =
-                  entry.source === 'manual' && entry.type !== 'reversal' && !entry.reversed
+                  entry.source === 'manual' &&
+                  entry.type !== 'reversal' &&
+                  entry.type !== 'debt' &&
+                  !entry.reversed
                     ? entry.type
                     : null;
                 const editAccounts =
@@ -302,12 +314,15 @@ export async function FinancePage({
                 const direction = transfer ? entry.account + ' → ' + entry.destination_name : null;
                 const author = (id: string) => authors.get(id) ?? 'Бывший участник';
                 const purchase = entry.kind === 'purchase';
+                const related = debts.get(entry.event_id);
+                const neutral = transfer || (entry.type === 'debt' && entry.cash_flow === '0');
                 const credit =
+                  (entry.type === 'debt' && BigInt(entry.cash_flow) > 0n) ||
                   entry.type === 'income' ||
                   entry.type === 'opening' ||
                   (entry.type === 'reversal' &&
                     !['income', 'opening'].includes(entry.original_type ?? ''));
-                const tag = operationTag(entry);
+                const tag = related ? 'В договоре' : operationTag(entry);
                 const action = {
                   ...form,
                   source: entry.event_id ?? undefined,
@@ -317,7 +332,7 @@ export async function FinancePage({
                   <li key={entry.id}>
                     <div className={styles.row}>
                       <span className={styles.icon}>
-                        {transfer ? (
+                        {neutral ? (
                           <ArrowRightLeft aria-hidden />
                         ) : credit ? (
                           <ArrowDownLeft aria-hidden />
@@ -342,7 +357,7 @@ export async function FinancePage({
                         </small>
                       </div>
                       <strong className={styles.value}>
-                        {transfer ? '' : credit ? '+' : '−'}
+                        {neutral ? '' : credit ? '+' : '−'}
                         {money(entry.amount)}
                       </strong>
                     </div>
@@ -377,7 +392,7 @@ export async function FinancePage({
                         </div>
                         <div>
                           <dt>Счёт</dt>
-                          <dd>{direction ?? entry.account}</dd>
+                          <dd>{direction ?? entry.account ?? 'Без движения денег'}</dd>
                         </div>
                         {entry.reason && (
                           <div>
@@ -451,10 +466,26 @@ export async function FinancePage({
                         <p>Чтобы исправить операцию, восстановите счёт из архива.</p>
                       )}
                     </details>
-                    {purchase && !entry.reversed && (
+                    {(related || entry.source === 'debt') && (
+                      <Link
+                        href={
+                          '/finance/debts?scope=' + scope + '#debt-' + (related ?? entry.source_id)
+                        }
+                      >
+                        К договору
+                      </Link>
+                    )}
+                    {purchase && !entry.reversed && !related && (
                       <div className={styles.controls}>
                         {entry.deferred && !entry.settled && (
-                          <OperationForm {...action} operation="settle" />
+                          <>
+                            <OperationForm {...action} operation="settle" />
+                            <Link
+                              href={'/finance/debts?scope=' + scope + '&purchase=' + entry.event_id}
+                            >
+                              Оформить рассрочку
+                            </Link>
+                          </>
                         )}
                         <OperationForm
                           {...action}

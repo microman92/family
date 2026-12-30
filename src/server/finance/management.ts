@@ -57,7 +57,13 @@ export async function manageFinance(form: FormData): Promise<AuthState> {
   } catch {
     return { error: 'Изменение не сохранено. Проверьте доступ и обновите страницу.' };
   }
-  for (const path of ['/finance', '/finance/transactions', '/finance/budgets', '/shopping'])
+  for (const path of [
+    '/finance',
+    '/finance/transactions',
+    '/finance/budgets',
+    '/finance/debts',
+    '/shopping',
+  ])
     revalidatePath(path);
   return { message: success[p.action] };
 }

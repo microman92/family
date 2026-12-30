@@ -13,6 +13,7 @@ export const operationNames = {
   transfer: 'Перевод',
   opening: 'Начальный остаток',
   reversal: 'Отмена',
+  debt: 'Долг',
 };
 export const sources = z.enum(['manual', 'shopping', 'recurring', 'debt', 'goal']);
 export const journalFilters = z
@@ -21,7 +22,7 @@ export const journalFilters = z
     source: sources.optional(),
     origin: z.uuid().optional(),
     account: z.uuid().optional(),
-    type: z.enum(['income', 'expense', 'transfer', 'opening', 'reversal']).optional(),
+    type: z.enum(['income', 'expense', 'transfer', 'opening', 'reversal', 'debt']).optional(),
     category: z
       .string()
       .regex(/^(?:[a-z_]{1,32}|[0-9a-f-]{36})$/)
