@@ -1,0 +1,137 @@
+@use '../../../shared/styles/motion';
+.toolbar,
+.month,
+.buttons,
+.editor {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.toolbar {
+  justify-content: space-between;
+}
+.month {
+  border-radius: 13px;
+  background: var(--secondary);
+  gap: 0;
+  justify-content: space-between;
+  max-width: 100%;
+  strong {
+    font-weight: 600;
+    font-size: 14px;
+    text-align: center;
+    min-width: min(130px, 38vw);
+  }
+  a {
+    width: 44px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 12px;
+    @include motion.press;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    a:hover {
+      background: var(--accent);
+      color: var(--primary);
+    }
+  }
+}
+.today {
+  color: var(--primary);
+  font-size: 14px;
+  font-weight: 600;
+}
+.overall {
+  margin: 14px 0;
+}
+.hint,
+.history p {
+  margin: 10px 0 16px;
+  line-height: 1.55;
+  color: var(--muted-foreground);
+  font-size: 14px;
+}
+.category {
+  display: grid;
+  gap: 10px;
+  padding-block: 14px 20px;
+  border-top: 1px solid var(--border);
+  grid-template-columns: minmax(0, 1fr);
+  h3 {
+    font-size: 17px;
+    font-weight: 640;
+  }
+}
+.editor {
+  min-width: 0;
+  margin-top: 8px;
+}
+.form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  width: 100%;
+  gap: 14px;
+  min-width: 0;
+  padding: clamp(10px, 2vw, 18px);
+  border-radius: 14px;
+  background: var(--secondary);
+  @include motion.enter(-4px);
+  label {
+    display: grid;
+    gap: 6px;
+    min-width: 0;
+    font-size: 14px;
+    font-weight: 550;
+  }
+  input,
+  select {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    background: var(--background);
+    color: var(--foreground);
+    font-size: 16px;
+    min-height: 44px;
+    padding: 8px 10px;
+    border: 1px solid var(--input-border);
+    border-radius: 10px;
+  }
+  p,
+  .buttons {
+    grid-column: 1/-1;
+  }
+  p[role='alert'] {
+    color: var(--destructive);
+  }
+}
+.history {
+  background: var(--card);
+  padding: 0 var(--panel-padding);
+  border-radius: var(--panel-radius);
+  border: 1px solid var(--border);
+  summary {
+    font-weight: 600;
+    min-height: 44px;
+    padding-block: 16px;
+    cursor: pointer;
+  }
+  ol {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+  li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 12px 0;
+    border-top: 1px solid var(--border);
+  }
+  strong,
+  small {
+    display: block;
+  }
+}

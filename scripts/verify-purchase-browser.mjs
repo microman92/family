@@ -35,6 +35,8 @@ function cleanTestLedger(ownerId, familyId, email) {
       select id from public.finance_transactions where family_id='${familyId}' and actor_user_id='${ownerId}';
     -- Keep append-only rules in place for every other session. Delete only this test ledger.
     set local session_replication_role=replica;
+    delete from public.budget_changes where budget_id in (select id from public.budgets where family_id='${familyId}');
+    delete from public.budgets where family_id='${familyId}';
     delete from public.finance_origins where transaction_id in (select id from disposable_tx);
     delete from public.finance_comments where transaction_id in (select id from disposable_tx);
     delete from private.purchase_commands where transaction_id in (select id from disposable_tx);
@@ -98,6 +100,7 @@ export async function verifyPurchaseBrowser({
           family_id: familyId,
           visibility: 'family',
           title: 'Яблоки',
+          preset_id: 'food',
           planned_qty: 2,
           unit: 'кг',
           planned_unit_price: 10000,
@@ -292,6 +295,71 @@ export async function verifyPurchaseBrowser({
     assert.ok(!(await privateCSV.text()).includes('Поездка'));
     await noOverflow();
     console.log('PASS: edit, partial refund, report and scoped CSV at 320px.');
+    const budgets = origin + '/finance/budgets?scope=family';
+    await page.goto(budgets);
+    await button('Задать лимит · Общий лимит').click();
+    const saveLimit = async (value) => {
+      await page.getByLabel('Лимит на месяц, сум').fill(value);
+      const saved = page.waitForResponse(
+        (r) => r.url().includes('/api/v1/finance/budgets') && r.request().method() === 'PUT',
+      );
+      await button('Сохранить лимит').click();
+      const res = await saved;
+      assert.equal(res.status(), 200, await res.text());
+    };
+    await saveLimit('55000');
+    const total = page.getByRole('region', { name: 'Общий лимит' });
+    await total.getByRole('progressbar').waitFor();
+    await button('Добавить категорию · Лимиты по категориям').click();
+    await page.getByLabel('Категория расхода').selectOption('food');
+    await saveLimit('50000');
+    const food = page.getByRole('region', { name: 'Продукты', exact: true });
+    await food.getByText('80%', { exact: true }).waitFor();
+    await audit();
+    await page.goto(finance);
+    await button('Записать расход').click();
+    await page.locator('input[name=description]').fill('Обед');
+    await page.locator('select[name=category]').selectOption('food');
+    await amount.fill('10000');
+    await button('Подтвердить').click();
+    await waitText('Обед');
+    await page
+      .getByRole('region', { name: 'Семейный бюджет' })
+      .getByText('100%', { exact: true })
+      .waitFor();
+    await page.goto(budgets);
+    await food.getByText('100%', { exact: true }).waitFor();
+    await total.getByText('100%', { exact: true }).waitFor();
+    await button('Изменить лимит · Продукты').click();
+    await saveLimit('40000');
+    await food.getByText(/Перерасход 10\s000 сум/).waitFor();
+    await page.getByText('История лимитов · 3', { exact: true }).click();
+    await audit();
+    await page.goto(finance);
+    await button('Записать расход').click();
+    await page.locator('input[name=description]').fill('Хлеб');
+    await page.locator('select[name=category]').selectOption('food');
+    await amount.fill('1000');
+    await button('Подтвердить').click();
+    await waitText('Хлеб');
+    await page.goto(origin + '/dashboard');
+    await page
+      .getByRole('region', { name: 'Семейный бюджет' })
+      .getByText(/Перерасход 1\s000 сум/)
+      .waitFor();
+    await noOverflow();
+    const result = await page.request.get(origin + '/api/v1/finance/budgets?scope=family');
+    assert.equal(result.status(), 200);
+    const budget = await result.json();
+    assert.equal(budget.overall.actual, '56000');
+    assert.equal(budget.categories.find((c) => c.category === 'food').actual, '51000');
+    await page.goto(budgets);
+    await page.getByRole('link', { name: 'Личное', exact: true }).click();
+    await button('Задать лимит · Общий лимит').waitFor();
+    assert.equal(await page.getByRole('progressbar').count(), 0);
+    console.log(
+      'PASS: food purchase + manual expense, 80/100/over, history, widgets, private budget and unrestricted spending.',
+    );
 
     await page.goto(origin + '/finance/transactions?scope=private');
     assert.equal(await page.getByText('Перевод между счетами', { exact: true }).count(), 0);

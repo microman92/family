@@ -1,3 +1,5 @@
+import { BudgetPreview } from '@/entities/budget';
+import { loadBudgets } from '@/server/budgets/index.server';
 import Link from 'next/link';
 import {
   ArrowDownLeft,
@@ -48,7 +50,8 @@ export async function FinancePage({
   searchParams: Promise<Record<string, string | undefined>>;
   history?: boolean;
 }) {
-  const { client, user, familyId } = await requireFinancePageAccess();
+  const ctx = await requireFinancePageAccess();
+  const { client, user, familyId } = ctx;
   const params = await searchParams;
   const scope = params.scope === 'private' ? 'private' : 'family';
   const scopeId = scope === 'private' ? user.id : familyId;
@@ -56,11 +59,12 @@ export async function FinancePage({
   const page = history && /^[1-9]\d{0,5}$/.test(params.page ?? '') ? Number(params.page) : 1;
   const parsed = readFilters(history ? params : {});
   const filters = parsed.success ? parsed.data : {};
-  const [rows, activity, categories, authors] = await Promise.all([
+  const [rows, activity, categories, authors, budget] = await Promise.all([
     balances(client, scope, scopeId),
     journal(client, scope, scopeId, page, history ? 25 : 8, filters),
     financeCategories(client, scope, scopeId),
     financeAuthors(client, scope, user.id),
+    history ? null : loadBudgets(ctx, scope),
   ]);
   const date = new Intl.DateTimeFormat('ru-RU', {
     day: 'numeric',
@@ -147,6 +151,7 @@ export async function FinancePage({
               {accounts.length > 1 && <OperationForm {...form} operation="transfer" />}
             </div>
           )}
+          {!history && <BudgetPreview scope={scope} budget={budget} />}
           {!history && (
             <section className={styles.panel}>
               <header>

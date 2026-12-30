@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { ArrowUpRight, ChevronRight, Plus } from 'lucide-react';
 import { Button, HomeScene, Icon, PageHeading } from '@/shared/ui';
@@ -23,7 +24,9 @@ const planning = [
 
 export function DashboardPage({
   recentShopping,
+  budget,
 }: {
+  budget?: ReactNode;
   recentShopping?: ShoppingPreviewItem[] | null;
 }) {
   return (
@@ -94,6 +97,7 @@ export function DashboardPage({
           ))}
         </section>
       </div>
+      {budget}
       <section className={styles.planning} aria-labelledby="dashboard-planning-title">
         <h2 id="dashboard-planning-title">Планы и дела</h2>
         <div className={styles.planningLinks}>

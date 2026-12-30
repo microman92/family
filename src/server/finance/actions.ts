@@ -210,7 +210,13 @@ export async function recordOperation(form: FormData): Promise<AuthState> {
     }
     return { error: 'Не удалось подтвердить запись. Проверьте журнал перед повтором.' };
   }
-  for (const path of ['/finance', '/finance/transactions', '/shopping', '/dashboard'])
+  for (const path of [
+    '/finance',
+    '/finance/transactions',
+    '/finance/budgets',
+    '/shopping',
+    '/dashboard',
+  ])
     revalidatePath(path);
   return { message: replace ? 'Исправление сохранено.' : messages[op] };
 }
