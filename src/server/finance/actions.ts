@@ -4,16 +4,33 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { AccessDeniedError, requireCurrentFamilyCapability } from '@/server/access/index.server';
 import { parseMoneyUZS } from '@/server/modules/finance/domain/money';
-import { postExpense } from './expense';
+import { postManualEntry } from './expense';
+import { validateTransfer } from '@/server/modules/finance/domain/transfer';
+import { scopeFromColumns } from '@/server/modules/access/domain/scope';
 import type { AuthState } from '@/shared/lib/auth';
 
 const base = z.object({
-  operation: z.enum(['opening', 'income', 'expense', 'purchase', 'correct', 'return', 'settle']),
+  operation: z.enum([
+    'opening',
+    'income',
+    'expense',
+    'transfer',
+    'purchase',
+    'correct',
+    'return',
+    'settle',
+  ]),
   scope: z.enum(['family', 'private']),
   scopeId: z.uuid(),
   requestId: z.uuid(),
   occurredAt: z.iso.datetime(),
   payment: z.union([z.uuid(), z.literal('cash'), z.literal('payable')]).default('cash'),
+  destination: z.uuid().optional(),
+  category: z
+    .string()
+    .regex(/^(?:[a-z_]{1,32}|[0-9a-f-]{36})$/)
+    .optional(),
+  comment: z.string().trim().max(500).optional(),
   description: z.string().trim().min(1).max(160).optional(),
   itemId: z.uuid().optional(),
   version: z.coerce.number().int().positive().optional(),
@@ -27,7 +44,8 @@ const base = z.object({
 });
 const messages = {
   opening: 'Начальный остаток записан.',
-  income: 'Счёт пополнен.',
+  income: 'Доход записан.',
+  transfer: 'Перевод выполнен.',
   expense: 'Расход записан.',
   purchase: 'Покупка записана.',
   correct: 'Покупка исправлена.',
@@ -35,6 +53,8 @@ const messages = {
   settle: 'Долг погашен.',
 };
 const errors: Record<string, string> = {
+  'Invalid category': 'Проверьте категорию операции.',
+  'Account archived': 'Восстановите счёт из архива перед операцией.',
   'Insufficient funds':
     'Недостаточно денег на счёте. Пополните его или выберите другой способ оплаты.',
   'Account already in use': 'На этом счёте уже есть операции. Обновите страницу.',
@@ -54,7 +74,12 @@ export async function recordOperation(form: FormData): Promise<AuthState> {
     (op === 'purchase' && (!p.itemId || !p.version)) ||
     (['correct', 'return', 'settle'].includes(op) && !p.source) ||
     (['purchase', 'correct'].includes(op) && !p.quantity) ||
-    (op === 'expense' && (!p.description || !z.uuid().safeParse(p.payment).success))
+    ((op === 'income' || op === 'expense') && (!p.description || !p.category || p.destination)) ||
+    (op === 'transfer' &&
+      (!p.destination ||
+        p.payment === p.destination ||
+        p.category ||
+        !z.uuid().safeParse(p.payment).success))
   )
     return invalid;
   let amount: string | null = null;
@@ -69,22 +94,67 @@ export async function recordOperation(form: FormData): Promise<AuthState> {
   try {
     const { client, user, familyId } = await requireCurrentFamilyCapability('finance.write');
     if (p.scopeId !== (p.scope === 'family' ? familyId : user.id)) return denied;
-    if (op === 'expense') {
-      const { data } = await client
-        .from('finance_accounts')
-        .select('id')
-        .eq('id', p.payment)
-        .eq('visibility', p.scope)
-        .eq(p.scope === 'family' ? 'family_id' : 'owner_user_id', p.scopeId)
-        .maybeSingle();
-      if (!data) return denied;
-      await postExpense(client, {
-        cashAccountId: p.payment,
+    if (op === 'income' || op === 'expense' || op === 'transfer') {
+      if (p.payment === 'payable') return denied;
+      const column = p.scope === 'family' ? 'family_id' : 'owner_user_id';
+      if (p.payment !== 'cash') {
+        const ids = p.destination ? [p.payment, p.destination] : [p.payment];
+        const { data } = await client
+          .from('finance_balances')
+          .select('*')
+          .eq('visibility', p.scope)
+          .eq(column, p.scopeId)
+          .eq('kind', 'asset')
+          .is('archived_at', null)
+          .in('id', ids);
+        if (!data || data.length !== ids.length) return denied;
+        if (op === 'transfer') {
+          const account = (id: string) => {
+            const row = data.find((a) => a.id === id)!;
+            return {
+              id,
+              kind: row.kind,
+              archived: !!row.archived_at,
+              balance: row.balance,
+              scope: scopeFromColumns({
+                visibility: row.visibility,
+                family_id: row.family_id,
+                owner_user_id: row.owner_user_id,
+              }),
+            };
+          };
+          const check = validateTransfer(account(p.payment), account(p.destination!), amount!);
+          if (check === 'invalid') return denied;
+          // A successful retry may now exceed the available balance. The locked RPC verifies the original payload.
+          if (check === 'insufficient') {
+            const { data: prior } = await client
+              .from('finance_transactions')
+              .select('id')
+              .eq(column, p.scopeId)
+              .eq('request_id', p.requestId)
+              .maybeSingle();
+            if (!prior) return { error: errors['Insufficient funds']! };
+          }
+        }
+      }
+      if (p.category) {
+        const custom = z.uuid().safeParse(p.category).success;
+        const query = custom
+          ? client
+              .from('finance_categories')
+              .select('id')
+              .eq(column, p.scopeId)
+              .eq('id', p.category)
+              .is('archived_at', null)
+          : client.from('finance_category_presets').select('code').eq('code', p.category);
+        const { data } = await query.eq('type', op).maybeSingle();
+        if (!data) return { error: 'Выберите категорию из этого списка.' };
+      }
+      await postManualEntry(client, {
+        ...p,
+        operation: op,
         amount: amount!,
-        requestId: p.requestId,
-        occurredAt: p.occurredAt,
-        categoryId: null,
-        description: p.description!,
+        description: p.description ?? 'Перевод между счетами',
       });
     } else {
       const { error } = await client.rpc('post_purchase_operation', {

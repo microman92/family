@@ -1,4 +1,5 @@
 import 'server-only';
+import type { JournalFilters } from './filters';
 import { z } from 'zod';
 import type { getCurrentUser } from '@/server/access/index.server';
 
@@ -29,6 +30,13 @@ const activity = z.object({
   deferred: z.boolean().nullable(),
   reversed: z.boolean(),
   settled: z.boolean(),
+  actor_user_id: z.uuid(),
+  source: z.enum(['manual', 'shopping']),
+  shopping_item_id: z.uuid().nullable(),
+  category_name: z.string().nullable(),
+  destination_name: z.string().nullable(),
+  destination_id: z.uuid().nullable(),
+  comments: z.array(z.object({ author: z.uuid(), body: z.string(), at: z.string() })),
 });
 export async function balances(client: Client, scope: Scope, scopeId: string) {
   const { data, error } = await client
@@ -54,13 +62,25 @@ export async function journal(
   scopeId: string,
   page: number,
   limit: number,
+  filters: JournalFilters = {},
 ) {
   const start = (page - 1) * limit;
-  const { data, error } = await client
-    .from('finance_activity')
-    .select('*')
-    .eq('visibility', scope)
-    .eq(scope === 'family' ? 'family_id' : 'owner_user_id', scopeId)
+  let query = client.rpc('find_finance_entries', {
+    scope_name: scope,
+    scope_id: scopeId,
+    query_text: filters.q ?? null,
+    filter_account: filters.account ?? null,
+  });
+  if (filters.type) query = query.eq('type', filters.type);
+  if (filters.category) query = query.eq('category_ref', filters.category);
+  if (filters.author) query = query.eq('actor_user_id', filters.author);
+  if (filters.from) query = query.gte('occurred_at', filters.from + 'T00:00:00+05:00');
+  if (filters.to)
+    query = query.lt(
+      'occurred_at',
+      new Date(Date.parse(filters.to + 'T00:00:00+05:00') + 86400000).toISOString(),
+    );
+  const { data, error } = await query
     .order('occurred_at', { ascending: false })
     .order('created_at', { ascending: false })
     .order('id', { ascending: false })
@@ -69,4 +89,31 @@ export async function journal(
   return error || !result.success
     ? null
     : { entries: result.data.slice(0, limit), more: result.data.length > limit };
+}
+
+const choice = z.object({ id: z.string(), name: z.string(), type: z.enum(['income', 'expense']) });
+export async function financeCategories(client: Client, scope: Scope, scopeId: string) {
+  const [presets, custom] = await Promise.all([
+    client.from('finance_category_presets').select('id:code,name,type').order('name'),
+    client
+      .from('finance_categories')
+      .select('id,name,type')
+      .eq('visibility', scope)
+      .eq(scope === 'family' ? 'family_id' : 'owner_user_id', scopeId)
+      .is('preset_code', null)
+      .is('archived_at', null)
+      .order('name'),
+  ]);
+  if (presets.error || custom.error) return null;
+  return choice.array().parse([...presets.data, ...custom.data]);
+}
+export async function financeAuthors(client: Client, scope: Scope, userId: string) {
+  const names = new Map<string, string>();
+  if (scope === 'family') {
+    const { data } = await client.rpc('family_roster');
+    for (const member of data ?? [])
+      if (member.user_id) names.set(member.user_id, member.display_name);
+  }
+  names.set(userId, 'Я');
+  return names;
 }

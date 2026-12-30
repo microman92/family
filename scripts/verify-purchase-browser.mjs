@@ -35,12 +35,14 @@ function cleanTestLedger(ownerId, familyId, email) {
       select id from public.finance_transactions where family_id='${familyId}' and actor_user_id='${ownerId}';
     -- Keep append-only rules in place for every other session. Delete only this test ledger.
     set local session_replication_role=replica;
+    delete from public.finance_comments where transaction_id in (select id from disposable_tx);
     delete from private.purchase_commands where transaction_id in (select id from disposable_tx);
     delete from public.purchase_events where financial_tx_id in (select id from disposable_tx);
     delete from public.financial_audit where transaction_id in (select id from disposable_tx);
     delete from public.ledger_postings where transaction_id in (select id from disposable_tx);
     delete from public.finance_transactions where id in (select id from disposable_tx);
     set local session_replication_role=origin;
+    delete from public.finance_categories where family_id='${familyId}';
     delete from public.finance_accounts where family_id='${familyId}';
     commit;
   `,
@@ -158,6 +160,7 @@ export async function verifyPurchaseBrowser({
     await page.goto(finance);
     await button('Записать расход').click();
     await page.locator('input[name=description]').fill('Такси');
+    await page.locator('select[name=category]').selectOption('transport');
     await amount.fill('5000');
     await button('Подтвердить').click();
     await waitText('Такси');
@@ -193,6 +196,66 @@ export async function verifyPurchaseBrowser({
     assert.equal(competing.filter((r) => !r.error).length, 1);
     assert.equal(competing.find((r) => r.error)?.error.message, 'Item changed');
     await checkBalance(55000, 45000, 0);
+    await page.goto(finance);
+    await button('Добавить счёт').click();
+    await page.getByLabel('Название счёта').fill('Тестовая карта');
+    await button('Сохранить').click();
+    await waitText('Тестовая карта');
+    await button('В архив «Тестовая карта»').click();
+    await button('Подтвердить архивирование').click();
+    await button('Восстановить «Тестовая карта»').click();
+    await button('Сохранить').click();
+    await button('Перевести').waitFor();
+    await button('Новая категория').click();
+    await page.getByLabel('Тип категории').selectOption('income');
+    await page.getByLabel('Название категории').fill('Премия');
+    await button('Сохранить').click();
+    await waitText('Категория добавлена.');
+    await button('Записать доход').click();
+    await page.getByLabel('Источник дохода').fill('За декабрь');
+    await page.locator('select[name=category]').selectOption({ label: 'Премия' });
+    await amount.fill('20000');
+    await button('Подтвердить').click();
+    await waitText('За декабрь');
+    await checkBalance(75000, 45000, 0);
+    await page.setViewportSize({ width: 320, height: 810 });
+    await button('Перевести').click();
+    await amount.fill('30000');
+    await page.getByLabel('Комментарий', { exact: true }).fill('Аванс на ремонт');
+    await audit();
+    await button('Подтвердить').click();
+    await waitText('Перевод выполнен.');
+    await checkBalance(45000, 45000, 0);
+    const balances = checked(
+      await client.from('finance_balances').select('subtype,balance').eq('family_id', familyId),
+      'Transfer balances',
+    );
+    assert.equal(balances.find((r) => r.subtype === 'card').balance, '30000');
+    assert.equal(balances.find((r) => r.subtype === 'income_nominal').balance, '20000');
+    await page.getByRole('link', { name: 'История счёта «Тестовая карта»' }).click();
+    await waitText('Перевод между счетами');
+    await page.getByLabel('Тип операции').selectOption('transfer');
+    await page.getByLabel('Поиск', { exact: true }).fill('ремонт');
+    await button('Применить').click();
+    await page.waitForURL((url) => url.searchParams.get('q') === 'ремонт');
+    await waitText('Перевод между счетами');
+    await page.getByText('Подробности', { exact: true }).click();
+    await button('Добавить комментарий').click();
+    await page.getByLabel('Комментарий', { exact: true }).fill('Получено');
+    await button('Сохранить').click();
+    const comment = page.locator('details p').filter({ hasText: 'Получено' });
+    await comment.waitFor({ state: 'attached' });
+    await page.reload();
+    const details = page.locator('details').filter({ hasText: 'Получено' });
+    if (!(await details.evaluate((node) => node.open))) await details.locator('summary').click();
+    await comment.waitFor();
+    assert.equal(await comment.count(), 1);
+    await audit();
+    await page.goto(origin + '/finance/transactions?scope=private');
+    assert.equal(await page.getByText('Перевод между счетами', { exact: true }).count(), 0);
+    console.log(
+      'PASS: card, archive, income category, transfer, comments, history and mobile filters.',
+    );
     console.log(
       'PASS: partial, correction, payable, settlement, return, manual expense, private isolation, concurrent checkout, axe and 320px.',
     );

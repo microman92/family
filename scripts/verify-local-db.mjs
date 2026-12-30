@@ -28,6 +28,8 @@ const result = spawnSync(
       readFileSync(new URL('./verify-finance-expense.sql', import.meta.url)),
       Buffer.from('\n'),
       readFileSync(new URL('./verify-purchase-ledger.sql', import.meta.url)),
+      Buffer.from('\n'),
+      readFileSync(new URL('./verify-accounts.sql', import.meta.url)),
       Buffer.from('\nrollback;\n'),
     ]),
     stdio: ['pipe', 'inherit', 'inherit'],

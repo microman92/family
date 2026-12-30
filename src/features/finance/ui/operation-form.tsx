@@ -12,7 +12,8 @@ const labels = {
   return: 'Вернуть покупку',
   settle: 'Погасить долг',
   opening: 'Начальный остаток',
-  income: 'Пополнить',
+  income: 'Записать доход',
+  transfer: 'Перевести',
   expense: 'Записать расход',
 };
 type Props = {
@@ -28,6 +29,7 @@ type Props = {
   quantity?: string;
   amount?: string;
   payment?: string;
+  categories?: { id: string; name: string; type: string }[];
 };
 function localTime() {
   const now = new Date();
@@ -46,7 +48,11 @@ export function OperationForm({
   quantity,
   amount,
   payment,
+  categories = [],
 }: Props) {
+  const categorized = operation === 'income' || operation === 'expense';
+  const manual = categorized || operation === 'transfer';
+  const [from, setFrom] = useState(payment ?? accounts[0]?.id);
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [feedback, setFeedback] = useState<AuthState>({});
@@ -99,6 +105,7 @@ export function OperationForm({
         disabled={pending}
         onClick={() => {
           if (!open) {
+            setFrom(payment ?? accounts[0]?.id);
             setTime(localTime());
             setFeedback({});
             request.current = null;
@@ -112,11 +119,28 @@ export function OperationForm({
       </button>
       {open && (
         <form className={styles.form} onSubmit={submit} aria-busy={pending}>
-          {operation === 'expense' && (
-            <label>
-              На что потратили
-              <input name="description" maxLength={160} required />
-            </label>
+          {categorized && (
+            <>
+              <label>
+                {operation === 'income' ? 'Источник дохода' : 'На что потратили'}
+                <input name="description" maxLength={160} required />
+              </label>
+              <label>
+                Категория
+                <select name="category" required defaultValue="">
+                  <option value="" disabled>
+                    Выберите категорию
+                  </option>
+                  {categories
+                    .filter((c) => c.type === operation)
+                    .map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                </select>
+              </label>
+            </>
           )}
           {purchase && (
             <label>
@@ -149,8 +173,13 @@ export function OperationForm({
           )}
           {operation !== 'return' && (
             <label>
-              {purchase ? 'Оплата' : 'Счёт'}
-              <select name="payment" required defaultValue={payment ?? accounts[0]?.id}>
+              {purchase ? 'Оплата' : operation === 'transfer' ? 'Откуда' : 'Счёт'}
+              <select
+                name="payment"
+                required
+                defaultValue={payment ?? accounts[0]?.id}
+                onChange={(e) => setFrom(e.target.value)}
+              >
                 {accounts.map((a) => (
                   <option key={a.id} value={a.id}>
                     {a.name} · {BigInt(a.balance).toLocaleString('ru-RU')} сум
@@ -158,6 +187,34 @@ export function OperationForm({
                 ))}
                 {purchase && <option value="payable">Оплата позже</option>}
               </select>
+            </label>
+          )}
+          {operation === 'transfer' && (
+            <label>
+              Куда
+              <select
+                key={from}
+                name="destination"
+                required
+                defaultValue={accounts.length === 2 ? accounts.find((a) => a.id !== from)?.id : ''}
+              >
+                <option value="" disabled>
+                  Выберите другой счёт
+                </option>
+                {accounts
+                  .filter((a) => a.id !== from)
+                  .map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.name}
+                    </option>
+                  ))}
+              </select>
+            </label>
+          )}
+          {manual && (
+            <label>
+              Комментарий
+              <input name="comment" maxLength={500} placeholder="Необязательно" />
             </label>
           )}
           <label>
@@ -174,6 +231,9 @@ export function OperationForm({
               Укажите фактическую сумму за выбранное количество. При оплате позже она попадёт в
               долг.
             </p>
+          )}
+          {operation === 'transfer' && (
+            <p>Перевод меняет только остатки на двух счетах. В доходы и расходы он не входит.</p>
           )}
           {operation === 'opening' && (
             <p>Остаток можно задать до первой операции. В доходы он не входит.</p>
