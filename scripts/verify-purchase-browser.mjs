@@ -35,6 +35,7 @@ function cleanTestLedger(ownerId, familyId, email) {
       select id from public.finance_transactions where family_id='${familyId}' and actor_user_id='${ownerId}';
     -- Keep append-only rules in place for every other session. Delete only this test ledger.
     set local session_replication_role=replica;
+    delete from public.saving_goals where family_id='${familyId}';
     delete from public.debt_payment_allocations where financial_tx_id in (select id from disposable_tx);
     delete from public.debt_schedule where debt_id in (select id from public.debts where family_id='${familyId}');
     delete from public.debts where family_id='${familyId}';
@@ -96,6 +97,75 @@ export async function verifyPurchaseBrowser({
   };
   page.setDefaultTimeout(9000);
   try {
+    if (process.argv.includes('--goals-only')) {
+      await page.setViewportSize({ width: 320, height: 810 });
+      await page.goto(finance);
+      await button('Начальный остаток').click();
+      await amount.fill('300000');
+      await button('Подтвердить').click();
+      await button('Записать расход').waitFor();
+      await page.getByRole('link', { name: 'Накопления', exact: true }).first().click();
+      await button('Новая цель').click();
+      await page.getByLabel('Название цели').fill('Путешествие');
+      await page.getByLabel('Сумма цели, сум').fill('250000');
+      await page.getByLabel('Желаемая дата').fill('2030-06-30');
+      await page.getByLabel('Значок').selectOption('trip');
+      await audit();
+      const saveGoal = async (label) => {
+        const sent = page.waitForResponse(
+          (r) => r.request().method() === 'POST' && r.url().includes('/api/v1/finance/goals'),
+        );
+        await button(label).click();
+        const response = await sent;
+        assert.equal(response.status(), 200, await response.text());
+      };
+      await saveGoal('Создать цель');
+      await button('Пополнить').click();
+      await page.getByLabel('Сумма перевода, сум').fill('200000');
+      await saveGoal('Перевести в цель');
+      await waitText('80%');
+      await checkBalance(100000, 0, 0);
+      await audit();
+      const report = checked(
+        await client.rpc('finance_report', {
+          scope_name: 'family',
+          scope_id: familyId,
+          filters: { source: 'goal' },
+          page_start: 0,
+          page_size: 5,
+        }),
+        'Goal report',
+      );
+      assert.equal(report.count, 1);
+      assert.equal(report.entries[0].amount, '200000');
+      for (const key of ['income', 'expense', 'cash_flow']) assert.equal(report[key], '0');
+      await page.getByRole('link', { name: 'Переводы цели' }).click();
+      await waitText('Пополнение цели · Путешествие');
+      await page.getByRole('link', { name: 'К цели', exact: true }).click();
+      await button('Снять').click();
+      await page.getByLabel('Сумма перевода, сум').fill('50000');
+      await saveGoal('Подтвердить снятие');
+      await waitText('60%');
+      await checkBalance(150000, 0, 0);
+      await button('Изменить').click();
+      await page.getByLabel('Сумма цели, сум').fill('120000');
+      await saveGoal('Сохранить изменения');
+      await waitText('125%');
+      await page.goto(origin + '/dashboard');
+      await page.getByRole('region', { name: 'Семейные накопления' }).getByText('125%').waitFor();
+      await page.getByRole('link', { name: 'Все цели' }).click();
+      await button('Завершить').click();
+      await saveGoal('Завершить цель');
+      await page.getByText(/Цель завершена/).waitFor();
+      await page.getByRole('link', { name: 'Личное', exact: true }).click();
+      await page.getByRole('heading', { name: 'Мои цели' }).waitFor();
+      assert.equal(await page.getByRole('progressbar').count(), 0);
+      await noOverflow();
+      console.log(
+        'PASS: 200000 saved without expenses, withdrawal, overfunding, edit, history, dashboard and private isolation at 320px.',
+      );
+      return;
+    }
     if (process.argv.includes('--debts-only')) {
       const url = origin + '/finance/debts?scope=family';
       await page.setViewportSize({ width: 320, height: 810 });

@@ -145,6 +145,9 @@ export async function FinancePage({
               <Button asChild variant="outline">
                 <Link href={'/finance/debts?scope=' + scope}>Долги и кредиты</Link>
               </Button>
+              <Button asChild variant="outline">
+                <Link href={'/finance/goals?scope=' + scope}>Накопления</Link>
+              </Button>
               {unused.length > 0 && (
                 <OperationForm {...form} accounts={unused} operation="opening" />
               )}
@@ -295,7 +298,7 @@ export async function FinancePage({
               {activity.entries.map((entry) => {
                 const transfer =
                   (entry.type === 'transfer' || entry.original_type === 'transfer') &&
-                  entry.source === 'manual';
+                  (entry.source === 'manual' || entry.source === 'goal');
                 const refundable = BigInt(entry.amount) - BigInt(entry.refunded);
                 const editableType =
                   entry.source === 'manual' &&
@@ -466,6 +469,11 @@ export async function FinancePage({
                         <p>Чтобы исправить операцию, восстановите счёт из архива.</p>
                       )}
                     </details>
+                    {entry.source === 'goal' && (
+                      <Link href={'/finance/goals?scope=' + scope + '#goal-' + entry.source_id}>
+                        К цели
+                      </Link>
+                    )}
                     {(related || entry.source === 'debt') && (
                       <Link
                         href={

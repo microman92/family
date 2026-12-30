@@ -51,6 +51,8 @@ export async function manageFinance(form: FormData): Promise<AuthState> {
     });
     if (error?.message === 'Duplicate name')
       return { error: 'Такое название уже используется. Проверьте список и архив.' };
+    if (error?.message === 'Active saving goal')
+      return { error: 'Сначала завершите или архивируйте связанную цель.' };
     if (error?.message === 'Account not empty')
       return { error: 'Сначала переведите остаток на другой счёт и завершите ожидающие операции.' };
     if (error) throw error;
@@ -61,6 +63,7 @@ export async function manageFinance(form: FormData): Promise<AuthState> {
     '/finance',
     '/finance/transactions',
     '/finance/budgets',
+    '/finance/goals',
     '/finance/debts',
     '/shopping',
   ])

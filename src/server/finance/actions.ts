@@ -215,6 +215,7 @@ export async function recordOperation(form: FormData): Promise<AuthState> {
     '/finance',
     '/finance/transactions',
     '/finance/budgets',
+    '/finance/goals',
     '/finance/debts',
     '/shopping',
     '/dashboard',

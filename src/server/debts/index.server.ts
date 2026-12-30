@@ -151,6 +151,7 @@ export async function recordDebt(request: Request, debt?: string) {
       '/finance/debts',
       '/finance/transactions',
       '/finance/budgets',
+      '/finance/goals',
       '/dashboard',
       '/calendar',
     ])

@@ -1,4 +1,5 @@
-import { DebtDates } from '@/_pages/finance';
+import { loadGoals } from '@/server/goals/index.server';
+import { DebtDates, GoalsPreview } from '@/_pages/finance';
 import { loadDebts } from '@/server/debts/index.server';
 import { BudgetPreview } from '@/entities/budget';
 import { loadBudgets } from '@/server/budgets/index.server';
@@ -17,7 +18,8 @@ export default async function Page() {
   }
   if (!family) return <DashboardPage />;
 
-  const [{ data, error }, budget, debts] = await Promise.all([
+  const finance = hasFamilyCapability(family.role, 'finance.read');
+  const [{ data, error }, budget, debts, goals] = await Promise.all([
     family.client
       .from('shopping_items')
       .select('id,title,planned_qty:remaining_qty,unit')
@@ -28,12 +30,14 @@ export default async function Page() {
       .order('created_at', { ascending: false })
       .order('id', { ascending: false })
       .limit(4),
-    hasFamilyCapability(family.role, 'finance.read') ? loadBudgets(family, 'family') : undefined,
-    hasFamilyCapability(family.role, 'finance.read') ? loadDebts(family, 'family') : undefined,
+    finance ? loadBudgets(family, 'family') : undefined,
+    finance ? loadDebts(family, 'family') : undefined,
+    finance ? loadGoals(family, 'family', true) : undefined,
   ]);
 
   return (
     <DashboardPage
+      goals={goals && <GoalsPreview goals={goals} />}
       debtDates={debts && <DebtDates book={debts} compact scope="family" />}
       budget={budget !== undefined && <BudgetPreview scope="family" budget={budget} />}
       recentShopping={error ? null : (data ?? [])}
