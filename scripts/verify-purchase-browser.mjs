@@ -36,6 +36,7 @@ function cleanTestLedger(ownerId, familyId, email) {
       select id from public.finance_transactions where family_id='${familyId}' and actor_user_id='${ownerId}';
     -- Keep append-only rules in place for every other session. Delete only this test ledger.
     delete from public.calendar_events where family_id='${familyId}' or owner_user_id='${ownerId}';
+    delete from private.task_series where family_id='${familyId}' or owner_user_id='${ownerId}';
     delete from public.tasks where family_id='${familyId}' or owner_user_id='${ownerId}';
     delete from public.notes where family_id='${familyId}' or owner_user_id='${ownerId}';
     set local session_replication_role=replica;

@@ -23,12 +23,14 @@ const planning = [
 ] as const;
 
 export function DashboardPage({
+  tasks,
   recentShopping,
   budget,
   debtDates,
   bills,
   goals,
 }: {
+  tasks?: ReactNode;
   budget?: ReactNode;
   debtDates?: ReactNode;
   bills?: ReactNode;
@@ -103,6 +105,7 @@ export function DashboardPage({
           ))}
         </section>
       </div>
+      {tasks}
       {budget}
       {bills}
       {debtDates}

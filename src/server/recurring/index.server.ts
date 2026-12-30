@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { AccessDeniedError, requireCurrentFamilyCapability } from '@/server/access/index.server';
 import { frequencyFor, parseRule, standardRule } from '@/server/modules/recurring/domain/schedule';
-import { generateBills } from './jobs';
+import { generateBills, extendTasks } from './jobs';
 
 type Context = Awaited<ReturnType<typeof requireCurrentFamilyCapability>>;
 const scope = z.enum(['family', 'private']);
@@ -123,9 +123,10 @@ export async function runBillScheduler(request: Request) {
   if (!secret || auth.length !== expected.length || !timingSafeEqual(auth, expected))
     return reply({ error: 'Unauthorized' }, 401);
   try {
-    const result = await generateBills();
-    if (result.inserted) refresh();
-    return reply(result, result.failed ? 503 : 200);
+    const [result, tasks] = await Promise.all([generateBills(), extendTasks()]);
+    if (result.inserted || tasks) refresh();
+    if (tasks) revalidatePath('/tasks');
+    return reply({ ...result, tasks }, result.failed ? 503 : 200);
   } catch {
     return reply({ error: 'Schedule unavailable' }, 503);
   }

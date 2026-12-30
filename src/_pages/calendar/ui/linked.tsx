@@ -7,28 +7,20 @@ import { records, type Context } from '@/server/calendar/data';
 import type { Scope } from '@/server/modules/calendar/domain/dates';
 import s from './calendar.module.scss';
 
-export async function Linked({ section, scope }: { section: 'tasks' | 'notes'; scope: Scope }) {
+export async function Linked({ section, scope }: { section: 'notes'; scope: Scope }) {
   let ctx;
   try {
     ctx = await requireCurrentFamilyCapability('calendar.read');
   } catch (e) {
     if (e instanceof AccessDeniedError)
-      return (
-        <PageHeading
-          title={section === 'tasks' ? 'Задачи' : 'Заметки'}
-          description="Для вашей роли раздел недоступен."
-        />
-      );
+      return <PageHeading title={'Заметки'} description="Для вашей роли раздел недоступен." />;
     throw e;
   }
   const data = await records(ctx, scope);
   const list = data[section];
   return (
     <div className={s.root}>
-      <PageHeading
-        title={section === 'tasks' ? 'Задачи' : 'Заметки'}
-        description="Записи из календаря"
-      >
+      <PageHeading title={'Заметки'} description="Записи из календаря">
         <Button asChild variant="outline">
           <Link href={'/calendar?scope=' + scope}>К календарю</Link>
         </Button>
@@ -51,13 +43,7 @@ export async function Linked({ section, scope }: { section: 'tasks' | 'notes'; s
       {list.map((row) => (
         <section className={s.card} key={row.id} id={'record-' + row.id}>
           <h2>{row.title}</h2>
-          {'due_on' in row ? (
-            <Link href={'/calendar?scope=' + scope + '&date=' + row.due_on + '&day=' + row.due_on}>
-              Срок · {row.due_on.split('-').reverse().join('.')}
-            </Link>
-          ) : (
-            <p>{row.body_markdown}</p>
-          )}
+          <p>{row.body_markdown}</p>
         </section>
       ))}
     </div>

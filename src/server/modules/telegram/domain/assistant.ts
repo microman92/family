@@ -64,7 +64,7 @@ export function localNow(tz: string) {
 export const example: Record<Kind, string> = {
   shopping: 'Перечислите товары через запятую. Например, молоко, хлеб, яблоки.',
   note: 'Напишите текст заметки.',
-  task: 'Введите задачу и дату через |. Например, Забрать посылку | 2027-04-10.',
+  task: 'Введите название. Можно указать срок через |, например «Забрать посылку | 2027-04-10».',
   event: 'Введите название, дату и время через |. Например, Врач | 2027-04-10 | 15:00.',
   payable: 'Введите кому, сумму в сумах и срок через |. Например, Али | 150000 | 2027-04-10.',
   receivable:
@@ -81,7 +81,7 @@ export function manual(kind: Kind, scope: Scope, input: string): Proposal {
           .filter(Boolean)
       : [kind === 'note' ? input : (parts[0] ?? '')];
   if (
-    (kind === 'task' && parts.length !== 2) ||
+    (kind === 'task' && parts.length > 2) ||
     (kind === 'event' && (parts.length < 2 || parts.length > 3)) ||
     (debt && parts.length !== 3)
   )
@@ -97,7 +97,7 @@ export function manual(kind: Kind, scope: Scope, input: string): Proposal {
       quantity: kind === 'shopping' ? '1' : '',
       unit: kind === 'shopping' ? 'шт' : '',
       location: '',
-      date: debt ? parts[2] : kind === 'event' || kind === 'task' ? parts[1] : '',
+      date: debt ? parts[2] : kind === 'event' || kind === 'task' ? (parts[1] ?? '') : '',
       time: kind === 'event' ? (parts[2] ?? '') : '',
       reminder: '',
     })),
@@ -113,8 +113,7 @@ export function validate(p: Proposal, zones: Zones): Draft | string {
     const now = localNow(zone(a.scope, zones));
     if (debt && (!a.amount || a.title.length > 80))
       return 'Уточните имя и точную сумму долга в сумах.';
-    if ((debt || a.kind === 'task' || a.kind === 'event') && !a.date)
-      return 'На какую дату записать «' + a.title + '»?';
+    if ((debt || a.kind === 'event') && !a.date) return 'На какую дату записать «' + a.title + '»?';
     if (debt && a.date < now.slice(0, 10))
       return 'Укажите сегодняшний или будущий срок возврата долга.';
     if (a.date && (a.date < '1900-01-01' || a.date > '2199-12-31')) return 'Уточните дату.';

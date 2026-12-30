@@ -28,7 +28,7 @@ type Props = {
   event?: CalendarEvent;
   subject?: Person;
   day?: string;
-  tasks: LinkTarget[];
+  tasks: (LinkTarget & { due_on: string | null })[];
   notes: LinkTarget[];
   zones: string[];
   initialFrequency: string;
@@ -419,6 +419,7 @@ export function Editor({
               tasks.map((t) => (
                 <option key={t.id} value={t.id}>
                   {t.title}
+                  {t.due_on ? ' · ' + t.due_on.split('-').reverse().join('.') : ''}
                 </option>
               ))}
           </select>
@@ -435,7 +436,11 @@ export function Editor({
             </label>
           </>
         ) : (
-          task && <Link href={'/tasks?scope=' + scope + '#record-' + task}>Открыть задачу</Link>
+          task && (
+            <Link href={'/tasks?scope=' + scope + '&item=' + task + '#record-' + task}>
+              Открыть задачу
+            </Link>
+          )
         )}
         <label>
           Связанная заметка

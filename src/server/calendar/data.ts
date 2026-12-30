@@ -41,7 +41,12 @@ export async function records(ctx: Context, scope: Scope) {
   const col = scope === 'private' ? 'owner_user_id' : 'family_id';
   const id = scope === 'private' ? user.id : familyId;
   const [tasks, notes] = await Promise.all([
-    client.from('tasks').select('id,title,due_on,status,assigned_to').eq(col, id).order('due_on'),
+    client
+      .from('tasks')
+      .select('id,title,due_on,status,assigned_to,member_ids,profile_ids')
+      .eq(col, id)
+      .eq('archived', false)
+      .order('due_on'),
     client.from('notes').select('id,title,body_markdown').eq(col, id).order('title'),
   ]);
   if (tasks.error || notes.error) throw new Error('Не удалось загрузить связанные записи');
@@ -49,7 +54,9 @@ export async function records(ctx: Context, scope: Scope) {
     tasks: tasks.data as {
       id: string;
       title: string;
-      due_on: string;
+      due_on: string | null;
+      member_ids: string[];
+      profile_ids: string[];
       status: string;
       assigned_to: string;
     }[],
@@ -173,15 +180,15 @@ export async function calendar(ctx: Context, q: Query) {
       users: [],
     });
   for (const t of targets.tasks)
-    if (t.status === 'open')
+    if (t.status === 'open' && t.due_on)
       all.push({
         kind: 'task',
         key: t.id,
         title: t.title,
         day: t.due_on,
         detail: '',
-        url: '/tasks' + financial + '#record-' + t.id,
-        users: [t.assigned_to],
+        url: '/tasks' + financial + '&item=' + t.id + '#record-' + t.id,
+        users: [...t.member_ids, ...t.profile_ids, ...(t.assigned_to ? [t.assigned_to] : [])],
       });
   const items = all
     .filter(

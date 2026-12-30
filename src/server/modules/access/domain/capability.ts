@@ -1,5 +1,7 @@
 export type FamilyRole = 'admin' | 'member' | 'child';
 export type FamilyCapability =
+  | 'tasks.read'
+  | 'tasks.write'
   | 'calendar.read'
   | 'calendar.write'
   | 'members.read'
@@ -12,6 +14,8 @@ export type FamilyCapability =
 const capabilities: Record<FamilyCapability, readonly FamilyRole[]> = {
   'shopping.read': ['admin', 'member'],
   'shopping.write': ['admin', 'member'],
+  'tasks.read': ['admin', 'member', 'child'],
+  'tasks.write': ['admin', 'member', 'child'],
   'calendar.read': ['admin', 'member'],
   'calendar.write': ['admin', 'member'],
   'members.read': ['admin', 'member'],
@@ -20,7 +24,7 @@ const capabilities: Record<FamilyCapability, readonly FamilyRole[]> = {
   'finance.write': ['admin', 'member'],
 };
 
-/** Child capabilities are denied until a specific permission is designed and enforced. */
+/** Task RLS and task_command limit children to assigned work and personal records. */
 export function hasFamilyCapability(role: FamilyRole, capability: FamilyCapability): boolean {
   const allowedRoles = capabilities[capability];
   return Array.isArray(allowedRoles) && allowedRoles.includes(role);

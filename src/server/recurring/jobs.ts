@@ -11,13 +11,21 @@ const lease = z.object({
   last: z.iso.date(),
   rule: z.string(),
 });
-export async function generateBills(bill: string | null = null) {
+function schedulerClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL,
     key = process.env.SUPABASE_SECRET_KEY;
   if (!url || !key) throw new Error('Scheduler configuration missing');
-  const client = createClient(url, key, {
+  return createClient(url, key, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
+}
+export async function extendTasks() {
+  const { data, error } = await schedulerClient().rpc('extend_task_series');
+  if (error) throw new Error('Task scheduling failed');
+  return Number(data);
+}
+export async function generateBills(bill: string | null = null) {
+  const client = schedulerClient();
   let inserted = 0,
     failed = 0;
   for (let batch = 0; batch < 25; batch++) {

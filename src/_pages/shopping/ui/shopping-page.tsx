@@ -198,7 +198,7 @@ export default async function Page({
                     {items.map((item) => {
                       const custom = categoriesById.get(item.category_id);
                       return (
-                        <li key={item.id}>
+                        <li key={item.id} id={'purchase-' + item.id}>
                           <div>
                             <div className={styles.itemHeading}>
                               <span className={styles.itemTitle}>
