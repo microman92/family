@@ -26,10 +26,12 @@ export function DashboardPage({
   recentShopping,
   budget,
   debtDates,
+  bills,
   goals,
 }: {
   budget?: ReactNode;
   debtDates?: ReactNode;
+  bills?: ReactNode;
   goals?: ReactNode;
   recentShopping?: ShoppingPreviewItem[] | null;
 }) {
@@ -102,6 +104,7 @@ export function DashboardPage({
         </section>
       </div>
       {budget}
+      {bills}
       {debtDates}
       {goals}
       <section className={styles.planning} aria-labelledby="dashboard-planning-title">

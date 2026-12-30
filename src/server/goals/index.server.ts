@@ -128,6 +128,7 @@ export async function saveGoal(
     for (const path of [
       '/finance/goals',
       '/finance',
+      '/finance/recurring',
       '/finance/transactions',
       '/dashboard',
       '/shopping',

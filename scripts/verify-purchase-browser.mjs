@@ -35,6 +35,13 @@ function cleanTestLedger(ownerId, familyId, email) {
       select id from public.finance_transactions where family_id='${familyId}' and actor_user_id='${ownerId}';
     -- Keep append-only rules in place for every other session. Delete only this test ledger.
     set local session_replication_role=replica;
+    create temporary table test_bills on commit drop as select id from public.recurring_bills where family_id='${familyId}';
+    create temporary table test_dates on commit drop as select id from public.bill_occurrences where bill_id in (select id from test_bills);
+    delete from public.bill_events where occurrence_id in (select id from test_dates);
+    delete from public.bill_reminders where occurrence_id in (select id from test_dates);
+    delete from public.bill_occurrences where id in (select id from test_dates);
+    delete from private.bill_jobs where bill_id in (select id from test_bills);
+    delete from public.recurring_bills where id in (select id from test_bills);
     delete from public.saving_goals where family_id='${familyId}';
     delete from public.debt_payment_allocations where financial_tx_id in (select id from disposable_tx);
     delete from public.debt_schedule where debt_id in (select id from public.debts where family_id='${familyId}');
@@ -65,6 +72,7 @@ export async function verifyPurchaseBrowser({
   email,
   familyId,
   checked,
+  cronSecret,
 }) {
   const button = (name) => page.getByRole('button', { name, exact: true });
   const amount = page.locator('input[name=amount]');
@@ -97,6 +105,108 @@ export async function verifyPurchaseBrowser({
   };
   page.setDefaultTimeout(9000);
   try {
+    if (process.argv.includes('--bills-only')) {
+      await page.setViewportSize({ width: 320, height: 810 });
+      await page.goto(finance);
+      await button('Начальный остаток').click();
+      await amount.fill('100000');
+      await button('Подтвердить').click();
+      await button('Записать расход').waitFor();
+      const day = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Tashkent' }).format(
+        new Date(),
+      );
+      const queued = checked(
+        await client.rpc('record_bill', {
+          v: 'family',
+          scope_id: familyId,
+          req: randomUUID(),
+          body: {
+            action: 'create',
+            title: 'Проверка очереди',
+            amount: '30000',
+            account: 'cash',
+            category: 'utilities',
+            responsible: ownerId,
+            start: day,
+            end: day,
+            rule: 'FREQ=DAILY',
+            reminder: null,
+          },
+        }),
+        'Queue recurring',
+      );
+      const cron = origin + '/api/cron/recurring';
+      assert.equal((await page.request.get(cron)).status(), 401);
+      const runs = await Promise.all(
+        [1, 2].map(() =>
+          page.request.get(cron, { headers: { authorization: 'Bearer ' + cronSecret } }),
+        ),
+      );
+      for (const run of runs) assert.equal(run.status(), 200, await run.text());
+      const dates = checked(
+        await client.from('bill_agenda').select('id').eq('bill_id', queued),
+        'Duplicate check',
+      );
+      assert.equal(dates.length, 1);
+      await page.goto(origin + '/finance/recurring?scope=family');
+      await button('Новый платёж').click();
+      await page.getByLabel('Название платежа').fill('Домашний интернет');
+      await amount.fill('20000');
+      await page.locator('input[name=start]').fill(day);
+      await page.locator('input[name=end]').fill(day);
+      await audit();
+      const save = page.waitForResponse(
+        (r) => r.request().method() === 'POST' && r.url().endsWith('/api/v1/finance/recurring'),
+      );
+      await button('Сохранить шаблон').click();
+      const res = await save;
+      assert.equal(res.status(), 200, await res.text());
+      assert.equal((await res.json()).delayed, false);
+      await waitText('Домашний интернет');
+      await checkBalance(100000, 0, 0);
+      await page.goto(origin + '/calendar');
+      await page.getByRole('link', { name: 'Домашний интернет', exact: true }).waitFor();
+      await page.goto(origin + '/notifications');
+      await page.getByRole('link', { name: 'Домашний интернет', exact: true }).click();
+      await button('Оплачено').click();
+      await page.getByLabel('Фактическая сумма, сум').fill('18000');
+      await audit();
+      const response = page.waitForResponse(
+        (r) => r.request().method() === 'POST' && r.url().endsWith('/pay'),
+      );
+      await button('Подтвердить оплату').click();
+      const first = await response;
+      assert.equal(first.status(), 200, await first.text());
+      const replay = await page.request.post(first.url(), {
+        headers: { origin },
+        data: first.request().postDataJSON(),
+      });
+      assert.equal(replay.status(), 200, await replay.text());
+      assert.deepEqual(await replay.json(), await first.json());
+      await checkBalance(82000, 18000, 0);
+      const report = checked(
+        await client.rpc('finance_report', {
+          scope_name: 'family',
+          scope_id: familyId,
+          filters: { source: 'recurring' },
+          page_start: 0,
+          page_size: 5,
+        }),
+        'Recurring',
+      );
+      assert.equal(report.count, 1);
+      assert.equal(report.expense, '18000');
+      await page.goto(origin + '/notifications');
+      await waitText('Нет активных напоминаний.');
+      await page.goto(origin + '/finance/recurring?scope=family&view=paid');
+      await waitText('Домашний интернет');
+      await page.getByRole('link', { name: 'В журнале', exact: true }).click();
+      await page.getByRole('link', { name: 'К платежу', exact: true }).waitFor();
+      console.log(
+        'PASS: two cron runs, one due date, calendar, reminder, repeated payment and journal, 320px and axe',
+      );
+      return;
+    }
     if (process.argv.includes('--goals-only')) {
       await page.setViewportSize({ width: 320, height: 810 });
       await page.goto(finance);

@@ -213,6 +213,7 @@ export async function recordOperation(form: FormData): Promise<AuthState> {
   }
   for (const path of [
     '/finance',
+    '/finance/recurring',
     '/finance/transactions',
     '/finance/budgets',
     '/finance/goals',

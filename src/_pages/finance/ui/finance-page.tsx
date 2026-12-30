@@ -148,6 +148,9 @@ export async function FinancePage({
               <Button asChild variant="outline">
                 <Link href={'/finance/goals?scope=' + scope}>Накопления</Link>
               </Button>
+              <Button asChild variant="outline">
+                <Link href={'/finance/recurring?scope=' + scope}>Регулярные платежи</Link>
+              </Button>
               {unused.length > 0 && (
                 <OperationForm {...form} accounts={unused} operation="opening" />
               )}
@@ -469,6 +472,11 @@ export async function FinancePage({
                         <p>Чтобы исправить операцию, восстановите счёт из архива.</p>
                       )}
                     </details>
+                    {entry.source === 'recurring' && (
+                      <Link href={'/finance/recurring?scope=' + scope + '&item=' + entry.source_id}>
+                        К платежу
+                      </Link>
+                    )}
                     {entry.source === 'goal' && (
                       <Link href={'/finance/goals?scope=' + scope + '#goal-' + entry.source_id}>
                         К цели

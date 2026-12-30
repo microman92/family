@@ -20,6 +20,7 @@ mkdirSync(output, { recursive: true });
 const env = {
   ...process.env,
   FAMILY_AUTH_E2E_BUILD: '1',
+  CRON_SECRET: randomBytes(32).toString('hex'),
   NEXT_PUBLIC_SUPABASE_URL: api,
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: process.env.ANON_KEY,
   // Only the transport to Telegram is replaced. Auth, webhook and database run locally.
@@ -162,7 +163,16 @@ async function verifyBrowser() {
   );
   console.log('PASS: onboarding validation, account switch, sign-in and family creation.');
   if (process.argv.includes('--finance-only')) {
-    await verifyPurchaseBrowser({ page, origin, client, ownerId, email, familyId, checked });
+    await verifyPurchaseBrowser({
+      page,
+      origin,
+      client,
+      ownerId,
+      email,
+      familyId,
+      checked,
+      cronSecret: env.CRON_SECRET,
+    });
     return;
   }
   checked(

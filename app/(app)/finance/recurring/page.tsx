@@ -1,8 +1,3 @@
-import { SectionPage } from '@/_pages/section';
-import { requireFinancePageAccess } from '@/server/access/index.server';
-
+import { RecurringPage } from '@/_pages/finance';
 export const metadata = { title: 'Регулярные платежи' };
-export default async function Page() {
-  await requireFinancePageAccess();
-  return <SectionPage section="recurring" />;
-}
+export default RecurringPage;

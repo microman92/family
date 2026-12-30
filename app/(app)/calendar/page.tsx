@@ -1,7 +1,8 @@
 import Link from 'next/link';
 import { PageHeading } from '@/shared/ui';
 import { SectionPage } from '@/_pages/section';
-import { DebtDates } from '@/_pages/finance';
+import { agenda } from '@/server/recurring/index.server';
+import { DebtDates, BillDates } from '@/_pages/finance';
 import { AccessDeniedError, requireCurrentFamilyCapability } from '@/server/access/index.server';
 import { loadDebts } from '@/server/debts/index.server';
 
@@ -19,7 +20,7 @@ export default async function Page({
     if (!(error instanceof AccessDeniedError)) throw error;
   }
   if (!ctx) return <SectionPage section="calendar" />;
-  const book = await loadDebts(ctx, scope);
+  const [book, bills] = await Promise.all([loadDebts(ctx, scope), agenda(ctx, scope)]);
   return (
     <>
       <PageHeading
@@ -30,6 +31,7 @@ export default async function Page({
           {scope === 'private' ? 'Семейные платежи' : 'Личные платежи'}
         </Link>
       </PageHeading>
+      <BillDates items={bills} scope={scope} mode="calendar" />
       {book ? (
         <DebtDates scope={scope} book={book} />
       ) : (
