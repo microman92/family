@@ -113,9 +113,9 @@ describe('Серверные проверки доступа', () => {
   });
   it('проверяет право на финансы при каждом открытии страницы', async () => {
     state.member = { role: 'admin', family_id: 'family-a' };
-    await expect(requireFinancePageAccess()).resolves.toBeUndefined();
+    await expect(requireFinancePageAccess()).resolves.toMatchObject({ familyId: 'family-a' });
     state.member = { role: 'member', family_id: 'family-a' };
-    await expect(requireFinancePageAccess()).resolves.toBeUndefined();
+    await expect(requireFinancePageAccess()).resolves.toMatchObject({ familyId: 'family-a' });
     state.member = { role: 'child', family_id: 'family-a' };
     await expect(requireFinancePageAccess()).rejects.toMatchObject({
       digest: 'NEXT_REDIRECT;replace;/dashboard;307;',

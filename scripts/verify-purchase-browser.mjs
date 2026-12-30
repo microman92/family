@@ -1,0 +1,203 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import AxeBuilder from '@axe-core/playwright';
+
+// Only the owner created by this local run may own the disposable ledger.
+function cleanTestLedger(ownerId, familyId, email) {
+  for (const id of [ownerId, familyId]) assert.match(id, /^[a-f0-9-]{36}$/);
+  assert.match(email, /^family-responsive-[a-f0-9]{24}@example\.test$/);
+  execFileSync(
+    'docker',
+    [
+      'exec',
+      '-i',
+      'supabase_db_family-space',
+      'psql',
+      '-U',
+      'postgres',
+      '-d',
+      'postgres',
+      '-q',
+      '-v',
+      'ON_ERROR_STOP=1',
+    ],
+    {
+      input: `
+    begin;
+    do $$ begin
+      if not exists(select 1 from auth.users u join public.families f on f.created_by=u.id
+        where u.id='${ownerId}' and u.email='${email}' and f.id='${familyId}')
+        or exists(select 1 from public.family_members where family_id='${familyId}' and user_id<>'${ownerId}')
+        then raise exception 'Unexpected fixture owner'; end if;
+    end $$;
+    create temporary table disposable_tx on commit drop as
+      select id from public.finance_transactions where family_id='${familyId}' and actor_user_id='${ownerId}';
+    -- Keep append-only rules in place for every other session. Delete only this test ledger.
+    set local session_replication_role=replica;
+    delete from private.purchase_commands where transaction_id in (select id from disposable_tx);
+    delete from public.purchase_events where financial_tx_id in (select id from disposable_tx);
+    delete from public.financial_audit where transaction_id in (select id from disposable_tx);
+    delete from public.ledger_postings where transaction_id in (select id from disposable_tx);
+    delete from public.finance_transactions where id in (select id from disposable_tx);
+    set local session_replication_role=origin;
+    delete from public.finance_accounts where family_id='${familyId}';
+    commit;
+  `,
+    },
+  );
+}
+
+export async function verifyPurchaseBrowser({
+  page,
+  origin,
+  client,
+  ownerId,
+  email,
+  familyId,
+  checked,
+}) {
+  const button = (name) => page.getByRole('button', { name, exact: true });
+  const amount = page.locator('input[name=amount]');
+  const waitText = (value) => page.getByText(value, { exact: true }).first().waitFor();
+  const shopping = origin + '/shopping?scope=family';
+  const finance = origin + '/finance?scope=family';
+  const noOverflow = async () =>
+    assert.equal(
+      await page.evaluate(() => document.documentElement.scrollWidth > innerWidth),
+      false,
+    );
+  const audit = async () => {
+    await noOverflow();
+    const result = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
+      .analyze();
+    assert.deepEqual(
+      result.violations.map((v) => [v.id, v.nodes[0]?.target]),
+      [],
+    );
+  };
+  const checkBalance = async (cash, expense, debt) => {
+    const rows = checked(
+      await client.from('finance_balances').select('subtype,balance').eq('family_id', familyId),
+      'Balances',
+    );
+    for (const [type, value] of Object.entries({ cash, expense_nominal: expense, payable: debt })) {
+      assert.equal(rows.find((r) => r.subtype === type)?.balance, String(value), type);
+    }
+  };
+  page.setDefaultTimeout(9000);
+  try {
+    const product = checked(
+      await client
+        .from('shopping_items')
+        .insert({
+          family_id: familyId,
+          visibility: 'family',
+          title: 'Яблоки',
+          planned_qty: 2,
+          unit: 'кг',
+          planned_unit_price: 10000,
+        })
+        .select('id')
+        .single(),
+      'Create test plan',
+    );
+    await page.setViewportSize({ width: 320, height: 810 });
+    await page.goto(finance);
+    await button('Начальный остаток').click();
+    await amount.fill('100000');
+    await audit();
+    await button('Подтвердить').click();
+    await button('Записать расход').waitFor();
+    await checkBalance(100000, 0, 0);
+    await page.goto(shopping);
+    await button('Куплено').click();
+    await page.locator('input[name=quantity]').fill('0.75');
+    await amount.fill('120000');
+    await button('Записать покупку').click();
+    await page.getByText(/Недостаточно денег/).waitFor();
+    await checkBalance(100000, 0, 0);
+    await amount.fill('15000');
+    await audit();
+    await button('Записать покупку').click();
+    await waitText('Куплено 0.75 из 2 кг · Осталось 1.25 кг');
+    await checkBalance(85000, 15000, 0);
+    await page.goto(finance);
+    await button('Исправить').click();
+    await page.locator('input[name=quantity]').fill('1');
+    await amount.fill('20000');
+    await button('Подтвердить').click();
+    await page.locator('small').filter({ hasText: 'Исправление' }).first().waitFor();
+    await checkBalance(80000, 20000, 0);
+    await page.goto(shopping);
+    await button('Куплено').click();
+    await page.locator('select[name=payment]').selectOption('payable');
+    await amount.fill('12000');
+    await button('Записать покупку').click();
+    await waitText('Куплено полностью');
+    await checkBalance(80000, 32000, 12000);
+    await page.goto(finance);
+    await button('Погасить долг').click();
+    await button('Подтвердить оплату').click();
+    await page.locator('small').filter({ hasText: 'Долг погашен' }).first().waitFor();
+    await checkBalance(68000, 32000, 0);
+    await audit();
+    await page
+      .locator('li')
+      .filter({ hasText: 'Долг погашен ·' })
+      .getByRole('button', { name: 'Вернуть покупку' })
+      .click();
+    await button('Подтвердить возврат').click();
+    await page.locator('small').filter({ hasText: 'Отмена покупки' }).nth(1).waitFor();
+    await checkBalance(80000, 20000, 0);
+    await page.goto(finance.replace('family', 'private'));
+    await button('Начальный остаток').waitFor();
+    assert.equal(await page.getByText('Яблоки', { exact: true }).count(), 0);
+    await page.setViewportSize({ width: 1366, height: 860 });
+    await page.goto(finance);
+    await button('Записать расход').click();
+    await page.locator('input[name=description]').fill('Такси');
+    await amount.fill('5000');
+    await button('Подтвердить').click();
+    await waitText('Такси');
+    await checkBalance(75000, 25000, 0);
+    await page.getByRole('link', { name: 'Все операции' }).click();
+    await page.getByRole('heading', { name: 'Журнал' }).waitFor();
+    await audit();
+    // Real parallel requests, first with the same key and then with competing versions.
+    const buy = (key, version, time) =>
+      client.rpc('post_purchase_operation', {
+        target_visibility: 'family',
+        target_family: familyId,
+        operation: 'purchase',
+        request_key: key,
+        happened_at: time,
+        item_id: product.id,
+        expected_version: version,
+        quantity: '0.5',
+        amount_uzs: '10000',
+      });
+    const row = checked(
+      await client.from('shopping_items').select('version').eq('id', product.id).single(),
+      'Product version',
+    );
+    const req = randomUUID(),
+      time = new Date().toISOString();
+    const duplicate = await Promise.all([buy(req, row.version, time), buy(req, row.version, time)]);
+    assert.equal(checked(duplicate[0], 'Purchase'), checked(duplicate[1], 'Concurrent replay'));
+    const competing = await Promise.all([
+      buy(randomUUID(), row.version + 1, time),
+      buy(randomUUID(), row.version + 1, time),
+    ]);
+    assert.equal(competing.filter((r) => !r.error).length, 1);
+    assert.equal(competing.find((r) => r.error)?.error.message, 'Item changed');
+    await checkBalance(55000, 45000, 0);
+    console.log(
+      'PASS: partial, correction, payable, settlement, return, manual expense, private isolation, concurrent checkout, axe and 320px.',
+    );
+  } finally {
+    await page.goto('about:blank');
+    cleanTestLedger(ownerId, familyId, email);
+  }
+}

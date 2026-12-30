@@ -1,8 +1,6 @@
-import { SectionPage } from '@/_pages/section';
-import { requireFinancePageAccess } from '@/server/access/index.server';
+import { FinancePage } from '@/_pages/finance';
 
 export const metadata = { title: 'Финансы' };
-export default async function Page() {
-  await requireFinancePageAccess();
-  return <SectionPage section="finance" />;
+export default function Page({ searchParams }: { searchParams: Promise<{ scope?: string }> }) {
+  return <FinancePage searchParams={searchParams} />;
 }

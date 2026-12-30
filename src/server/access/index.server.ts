@@ -68,7 +68,7 @@ export async function requireCurrentFamilyCapability(capability: FamilyCapabilit
 /** Check each page request, including client-side navigation after a role change. */
 export async function requireFinancePageAccess() {
   try {
-    await requireCurrentFamilyCapability('finance.read');
+    return await requireCurrentFamilyCapability('finance.read');
   } catch (error) {
     if (!(error instanceof AccessDeniedError)) throw error;
     redirect('/dashboard');

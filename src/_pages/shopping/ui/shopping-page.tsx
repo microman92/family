@@ -1,4 +1,6 @@
 import Link from 'next/link';
+import { OperationForm } from '@/features/finance';
+import { balances, paymentOptions, recordOperation } from '@/server/finance/index.server';
 import { Plus } from 'lucide-react';
 import { ShoppingEditForm, ShoppingItemStepper, ShoppingDelete } from '@/features/shopping';
 import {
@@ -59,7 +61,7 @@ export default async function Page({
   let query = client
     .from('shopping_items')
     .select(
-      'id,title,planned_qty,unit,planned_unit_price,priority,location,big_purchase,due_date,assigned_to,category_id,preset_id,version',
+      'id,title,planned_qty,purchased_qty,remaining_qty,unit,planned_unit_price,priority,location,big_purchase,due_date,assigned_to,category_id,preset_id,version',
     )
     .eq('visibility', selected)
     .is('deleted_at', null);
@@ -88,7 +90,16 @@ export default async function Page({
   if (params.sort === 'due')
     query = query.order('due_date', { ascending: true, nullsFirst: false });
   const { data: items, error } = await query.order('created_at', { ascending: false });
-  const plan = calculatePlan(items ?? []);
+  const scopeId = selected === 'family' ? familyId! : user.id;
+  const rows = familyId ? await balances(client, selected, scopeId) : null;
+  const accounts = rows ? paymentOptions(rows) : [];
+  const remaining = (items ?? []).filter((item) => item.remaining_qty > 0);
+  const plan = calculatePlan(
+    remaining.map((item) => ({
+      planned_qty: item.remaining_qty,
+      planned_unit_price: item.planned_unit_price,
+    })),
+  );
   const ready = !error && !presetsError && !categoriesError && !membersError;
   return (
     <div className={styles.page}>
@@ -177,9 +188,11 @@ export default async function Page({
               {items?.length ? (
                 <>
                   <p className={styles.total}>
-                    {plan.unknown === items.length
-                      ? 'Сумма пока неизвестна: цены не указаны.'
-                      : `Известная сумма: ${plan.amount} сум${plan.unknown > 0 ? ` · Без цены: ${plan.unknown}` : ''}`}
+                    {remaining.length === 0
+                      ? 'Покупки завершены.'
+                      : plan.unknown === remaining.length
+                        ? 'Сумма пока неизвестна: цены не указаны.'
+                        : `Осталось по плану: ${plan.amount} сум${plan.unknown > 0 ? ` · Без цены: ${plan.unknown}` : ''}`}
                   </p>
                   <ul className={styles.list}>
                     {items.map((item) => {
@@ -229,6 +242,39 @@ export default async function Page({
                               {item.assigned_to &&
                                 ` · ${members?.find((member: { member_id: string }) => member.member_id === item.assigned_to)?.display_name ?? 'Участник недоступен'}`}
                             </small>
+                            {item.purchased_qty > 0 && (
+                              <div className={styles.progress}>
+                                <span>
+                                  {item.remaining_qty > 0
+                                    ? `Куплено ${item.purchased_qty} из ${item.planned_qty} ${item.unit} · Осталось ${item.remaining_qty} ${item.unit}`
+                                    : 'Куплено полностью'}
+                                </span>
+                                <Link href={`/finance/transactions?scope=${selected}`}>
+                                  В журнал
+                                </Link>
+                              </div>
+                            )}
+                            {familyId &&
+                              item.remaining_qty > 0 &&
+                              (rows ? (
+                                <div className={styles.checkout}>
+                                  <OperationForm
+                                    key={item.version}
+                                    operation="purchase"
+                                    scope={selected}
+                                    scopeId={scopeId}
+                                    itemId={item.id}
+                                    version={item.version}
+                                    quantity={String(item.remaining_qty)}
+                                    unit={item.unit}
+                                    accounts={accounts}
+                                    save={recordOperation}
+                                  />
+                                  <Link href={`/finance?scope=${selected}`}>Счета</Link>
+                                </div>
+                              ) : (
+                                <p role="alert">Счета пока недоступны.</p>
+                              ))}
                             <details className={styles.edit}>
                               <summary>Редактировать</summary>
                               <ShoppingEditForm key={item.version}>
@@ -249,8 +295,8 @@ export default async function Page({
                                   <input
                                     name="qty"
                                     type="number"
-                                    min="0.001"
-                                    max="999999999"
+                                    min={item.purchased_qty || 0.001}
+                                    max="999999999.999"
                                     step="0.001"
                                     defaultValue={item.planned_qty}
                                     required
@@ -262,6 +308,7 @@ export default async function Page({
                                     name="unit"
                                     maxLength={24}
                                     defaultValue={item.unit}
+                                    readOnly={item.purchased_qty > 0}
                                     required
                                   />
                                 </label>

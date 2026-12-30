@@ -14,10 +14,11 @@ export default async function Page() {
 
   const { data, error } = await family.client
     .from('shopping_items')
-    .select('id,title,planned_qty,unit')
+    .select('id,title,planned_qty:remaining_qty,unit')
     .eq('visibility', 'family')
     .eq('family_id', family.familyId)
     .is('deleted_at', null)
+    .gt('remaining_qty', 0)
     .order('created_at', { ascending: false })
     .order('id', { ascending: false })
     .limit(4);

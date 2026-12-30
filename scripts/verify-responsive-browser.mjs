@@ -1,3 +1,4 @@
+import { verifyPurchaseBrowser } from './verify-purchase-browser.mjs';
 import { verifyShoppingCollaboration } from './verify-shopping-collaboration.mjs';
 import { verifyInvitations } from './verify-invitations.mjs';
 import { createHash, createHmac, randomBytes } from 'node:crypto';
@@ -160,6 +161,10 @@ async function verifyBrowser() {
     'Verify family created through onboarding',
   );
   console.log('PASS: onboarding validation, account switch, sign-in and family creation.');
+  if (process.argv.includes('--finance-only')) {
+    await verifyPurchaseBrowser({ page, origin, client, ownerId, email, familyId, checked });
+    return;
+  }
   checked(
     await client.from('shopping_items').insert({
       visibility: 'family',
@@ -698,7 +703,7 @@ try {
   await verifyBrowser();
   if (failures.length)
     throw new Error(`Responsive audit found ${failures.length} issues:\n${failures.join('\n')}`);
-  if (!process.argv.includes('--shopping-only')) {
+  if (!process.argv.includes('--shopping-only') && !process.argv.includes('--finance-only')) {
     console.log(
       'PASS: 150 authenticated route/theme/width checks, long data, axe, menus and keyboard.',
     );

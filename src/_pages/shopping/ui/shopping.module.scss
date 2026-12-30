@@ -380,3 +380,29 @@
     flex-shrink: 0;
   }
 }
+
+.checkout,
+.progress {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 10px;
+  font-size: 14px;
+  a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--primary);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+}
+.checkout > div:has(form) {
+  width: 100%;
+}
+.progress span {
+  color: var(--primary);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}

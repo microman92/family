@@ -231,7 +231,7 @@ try {
     if (saved.status() !== 200)
       throw new Error(`Shopping update returned ${saved.status()}: ${await saved.text()}`);
     await page.getByText('Изменённая общая покупка').waitFor();
-    await page.getByText('Известная сумма: 30 000 сум').waitFor();
+    await page.getByText('Осталось по плану: 30 000 сум').waitFor();
     await page.goto(`${origin}/family`);
     await page.getByText('Изменить титул', { exact: true }).first().click();
     await page.locator('select[name="title"]').first().selectOption('king');
