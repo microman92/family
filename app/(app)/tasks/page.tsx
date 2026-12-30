@@ -1,6 +1,14 @@
-import { SectionPage } from '@/_pages/section';
-
+import { Linked } from '@/_pages/calendar';
 export const metadata = { title: 'Задачи' };
-export default function Page() {
-  return <SectionPage section="tasks" />;
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<{ scope?: string }>;
+}) {
+  return (
+    <Linked
+      section="tasks"
+      scope={(await searchParams).scope === 'private' ? 'private' : 'family'}
+    />
+  );
 }

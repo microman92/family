@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import {
   InvitationForm,
   RevokeInvitation,
@@ -33,6 +34,7 @@ const titles = {
 };
 
 export function FamilyPage({
+  birthdays,
   name,
   members,
   invites,
@@ -47,6 +49,7 @@ export function FamilyPage({
   changeMemberRole,
   setFamilyTitle,
 }: {
+  birthdays: Record<string, string>;
   name: string;
   members: Member[];
   invites: Invite[];
@@ -66,6 +69,11 @@ export function FamilyPage({
     data: FormData,
   ) => Promise<AuthState>;
 }) {
+  const birthday = (id: string) => (
+    <Link className={styles.birthday} href={'/calendar?scope=family&subject=' + id}>
+      День рождения{birthdays[id] ? ' · ' + birthdays[id] : ''}
+    </Link>
+  );
   const activeIds = invites
     .filter((invite) => invite.status === 'active')
     .map((invite) => invite.id);
@@ -91,6 +99,7 @@ export function FamilyPage({
                 </span>
                 <span>{member.display_name}</span>
                 <small>{member.title ? titles[member.title] : 'Титул не выбран'}</small>
+                {birthday(member.member_id)}
               </div>
               {isAdmin && (
                 <div className={styles.memberActions}>
@@ -131,6 +140,7 @@ export function FamilyPage({
                     <small>
                       {profile.title ? titles[profile.title] : 'Титул не выбран'} · без аккаунта
                     </small>
+                    {birthday(profile.id)}
                   </span>
                   {isAdmin && (
                     <FamilyTitleForm

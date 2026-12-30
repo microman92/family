@@ -106,8 +106,19 @@ export default async function Page() {
       )
       .parse(data);
   }
+  const { data: birthdays } = await client
+    .from('calendar_events')
+    .select('start_day,subject_member_id,subject_member_profile_id')
+    .eq('family_id', membership.family_id)
+    .eq('event_kind', 'birthday');
+  const dates: Record<string, string> = {};
+  for (const row of birthdays ?? []) {
+    const id = row.subject_member_id ?? row.subject_member_profile_id;
+    if (id) dates[id] = row.start_day.slice(5).split('-').reverse().join('.');
+  }
   return (
     <FamilyPage
+      birthdays={dates}
       name={family.name}
       members={membersWithTitles}
       invites={invites.map((invite) => ({ ...invite, status: invitationStatus(invite) }))}

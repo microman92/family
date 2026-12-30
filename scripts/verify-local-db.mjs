@@ -40,6 +40,8 @@ const result = spawnSync(
       readFileSync(new URL('./verify-goals.sql', import.meta.url)),
       Buffer.from('\n'),
       readFileSync(new URL('./verify-recurring.sql', import.meta.url)),
+      Buffer.from('\n'),
+      readFileSync(new URL('./verify-calendar.sql', import.meta.url)),
       Buffer.from('\nrollback;\n'),
     ]),
     stdio: ['pipe', 'inherit', 'inherit'],

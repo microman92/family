@@ -1,3 +1,4 @@
+import { BirthdayInbox } from '@/_pages/calendar';
 import Link from 'next/link';
 import { PageHeading } from '@/shared/ui';
 import { SectionPage } from '@/_pages/section';
@@ -20,14 +21,12 @@ export default async function Page({
   if (!ctx) return <SectionPage section="notifications" />;
   return (
     <>
-      <PageHeading
-        title="Уведомления"
-        description={scope === 'private' ? 'Личные платежи' : 'Семейные платежи'}
-      >
+      <PageHeading title="Уведомления" description={scope === 'private' ? 'Личные' : 'Семейные'}>
         <Link href={'/notifications?scope=' + (scope === 'private' ? 'family' : 'private')}>
-          {scope === 'private' ? 'Семейные платежи' : 'Личные платежи'}
+          {scope === 'private' ? 'Семейные' : 'Личные'}
         </Link>
       </PageHeading>
+      <BirthdayInbox ctx={ctx} scope={scope} />
       <BillDates items={await agenda(ctx, scope, 'inbox')} scope={scope} mode="inbox" />
     </>
   );

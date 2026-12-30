@@ -1,3 +1,4 @@
+import { verifyCalendar } from './verify-calendar-browser.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
@@ -34,6 +35,9 @@ function cleanTestLedger(ownerId, familyId, email) {
     create temporary table disposable_tx on commit drop as
       select id from public.finance_transactions where family_id='${familyId}' and actor_user_id='${ownerId}';
     -- Keep append-only rules in place for every other session. Delete only this test ledger.
+    delete from public.calendar_events where family_id='${familyId}' or owner_user_id='${ownerId}';
+    delete from public.tasks where family_id='${familyId}' or owner_user_id='${ownerId}';
+    delete from public.notes where family_id='${familyId}' or owner_user_id='${ownerId}';
     set local session_replication_role=replica;
     create temporary table test_bills on commit drop as select id from public.recurring_bills where family_id='${familyId}';
     create temporary table test_dates on commit drop as select id from public.bill_occurrences where bill_id in (select id from test_bills);
@@ -105,6 +109,10 @@ export async function verifyPurchaseBrowser({
   };
   page.setDefaultTimeout(9000);
   try {
+    if (process.argv.includes('--calendar-only')) {
+      await verifyCalendar({ page, origin, client, ownerId, checked, audit, button });
+      return;
+    }
     if (process.argv.includes('--bills-only')) {
       await page.setViewportSize({ width: 320, height: 810 });
       await page.goto(finance);
@@ -323,10 +331,19 @@ export async function verifyPurchaseBrowser({
       const partial = await book();
       assert.equal(partial.debts[0].balance, '50000');
       assert.equal(new Set(partial.events.map((e) => e.source_id)).size, 3);
-      await page.goto(origin + '/calendar');
-      const dates = page.getByRole('region', { name: 'Взносы по договорам' });
+      await page.goto(origin + '/calendar?date=2030-01-31&view=list');
+      const dates = page.getByRole('region', { name: 'Расписание' });
       await dates.getByRole('link', { name: 'Тестовый кредит' }).first().waitFor();
-      assert.equal(await dates.getByRole('link', { name: 'Тестовый кредит' }).count(), 3);
+      assert.equal(await dates.getByRole('link', { name: 'Тестовый кредит' }).count(), 1);
+      for (const month of ['02', '03']) {
+        const view = await page.request.get(
+          origin + '/api/v1/calendar/events?kind=debt&date=2030-' + month + '-01',
+        );
+        assert.equal(
+          (await view.json()).items.filter((i) => i.title === 'Тестовый кредит').length,
+          1,
+        );
+      }
       await dates.getByRole('link', { name: 'Тестовый кредит' }).first().click();
       await button('Внести платёж').waitFor();
       await page.goto(origin + '/finance/transactions?scope=family&source=debt');

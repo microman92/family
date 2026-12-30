@@ -129,3 +129,13 @@
     grid-row: 3;
   }
 }
+
+.birthday {
+  display: block;
+  grid-column: 2;
+  color: var(--primary);
+  font-size: 14px;
+  padding-block: 6px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
