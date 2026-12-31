@@ -1,0 +1,62 @@
+[
+  {
+    "command": "menu",
+    "description": "Открыть меню Family",
+    "action": "home"
+  },
+  {
+    "command": "shopping",
+    "description": "Покупки",
+    "action": "pick:shopping"
+  },
+  {
+    "command": "notes",
+    "description": "Заметки",
+    "action": "pick:note"
+  },
+  {
+    "command": "tasks",
+    "description": "Задачи",
+    "action": "pick:task"
+  },
+  {
+    "command": "calendar",
+    "description": "Календарь",
+    "action": "pick:event"
+  },
+  {
+    "command": "payable",
+    "description": "Я должен",
+    "action": "pick:payable"
+  },
+  {
+    "command": "receivable",
+    "description": "Мне должны",
+    "action": "pick:receivable"
+  },
+  {
+    "command": "reminders",
+    "description": "Напоминания",
+    "action": "alerts"
+  },
+  {
+    "command": "more",
+    "description": "Открыть другие разделы Family",
+    "action": "more"
+  },
+  {
+    "command": "draft",
+    "description": "Показать текущий черновик",
+    "action": "current"
+  },
+  {
+    "command": "cancel",
+    "description": "Отменить черновик",
+    "action": "cancel"
+  },
+  {
+    "command": "help",
+    "description": "Как пользоваться ботом",
+    "action": "guide"
+  }
+]

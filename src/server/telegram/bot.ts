@@ -1,4 +1,5 @@
 import 'server-only';
+import { cb } from './transport';
 import { createHash, createHmac } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 
@@ -30,7 +31,11 @@ export async function sendBotMessage(chat: string, text: string) {
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ chat_id: chat, text }),
+        body: JSON.stringify({
+          chat_id: chat,
+          text,
+          reply_markup: { inline_keyboard: [[cb('Меню Family', 'home')]] },
+        }),
         cache: 'no-store',
         signal: AbortSignal.timeout(8000),
         redirect: 'error',

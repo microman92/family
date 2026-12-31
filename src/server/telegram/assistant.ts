@@ -2,6 +2,7 @@ import 'server-only';
 import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { botAdmin } from './bot';
+import commands from './commands.json';
 import { plan, transcribe, providers } from './intelligence';
 import { cb, send, web, audio, answer, type Keyboard } from './transport';
 import {
@@ -56,6 +57,7 @@ const state = z.object({
   revision: z.uuid(),
   draft: draft.nullable(),
 });
+const shortcuts = new Map(commands.map(({ command, action }) => [command, action]));
 const home = [cb('Меню', 'home')];
 const cancel = [cb('Отменить', 'cancel')];
 const settings = () => web('Настройки Family', '/settings');
@@ -187,8 +189,16 @@ export async function assistant(raw: unknown) {
       return saveDraft({ mode: 'ready', actions });
     }
     const text = message?.text?.trim() ?? '';
-    const [op, key, area] = query?.data.slice(3).split(':') ?? [];
-    if (op === 'home' || /^\/(?:start|menu|help)(?:@\w+)?$/.test(text)) {
+    const command = /^\/(\w+)(?:@\w+)?$/.exec(text)?.[1];
+    const route =
+      query?.data.slice(3) ?? (command === 'start' ? 'home' : shortcuts.get(command ?? ''));
+    const [op, key, area] = route?.split(':') ?? [];
+    if (op === 'guide')
+      return reply(
+        'Выберите раздел → «Добавить» или «Показать». Сначала открыт личный список. Для общих записей нажмите «Перейти · Семья». Перед сохранением проверьте черновик.\n\n/menu — разделы\n/draft — текущий черновик\n/cancel — отменить черновик\n/stop — отвязать Telegram от Family',
+        menu(s.ai),
+      );
+    if (op === 'home') {
       if (s.draft && s.draft.mode !== 'ready') await step('clear', { revision });
       const keyboard = menu(s.ai);
       if (s.draft?.mode === 'ready') keyboard.unshift([cb('Текущий черновик', 'current')]);
@@ -209,6 +219,12 @@ export async function assistant(raw: unknown) {
         ...settings(),
         home,
       ]);
+    const available = providers();
+    if ((op === 'info' || op === 'on' || op === 'help') && !available.gemini && !available.openai)
+      return reply(
+        'Голос и свободный текст пока не подключены. Выберите раздел, нажмите «Добавить» и введите данные по подсказке.',
+        [home],
+      );
     if (op === 'info') return reply(consent, consentKeys());
     if (op === 'alerts')
       return reply(
@@ -225,7 +241,7 @@ export async function assistant(raw: unknown) {
       if (r.status !== 'ok') return stale();
       return reply(r.ai ? help : 'ИИ отключён. Можно добавлять записи через меню.', menu(r.ai));
     }
-    if (op === 'cancel' || text === '/cancel') {
+    if (op === 'cancel') {
       await step('clear', { revision });
       return reply('Черновик отменён.', menu(s.ai));
     }
@@ -264,7 +280,7 @@ export async function assistant(raw: unknown) {
         if (checked.mode === 'ready') return propose(checked.actions);
       }
       if (op === 'edit') {
-        if (!s.ai)
+        if (!s.ai || (!available.gemini && !available.openai))
           return saveDraft({ mode: 'manual', kind: actions[0]!.kind, scope: actions[0]!.scope });
         await saveDraft({ mode: 'clarify', context: JSON.stringify(actions) });
         return reply('Что изменить в черновике? Напишите или скажите голосом.', [cancel]);
@@ -324,7 +340,6 @@ export async function assistant(raw: unknown) {
     }
     if (!s.ai)
       return reply(consent + '\nПосле включения отправьте сообщение ещё раз.', consentKeys());
-    const available = providers();
     if (!available.gemini && (!available.openai || message?.voice))
       return reply(
         'Для этого запроса нужен ключ ИИ на сервере. Пока используйте меню.',
