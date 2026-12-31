@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
 import AxeBuilder from '@axe-core/playwright';
 
 // Only the owner created by this local run may own the disposable ledger.
-function cleanTestLedger(ownerId, familyId, email) {
+export function cleanTestLedger(ownerId, familyId, email) {
   for (const id of [ownerId, familyId]) assert.match(id, /^[a-f0-9-]{36}$/);
   assert.match(email, /^family-responsive-[a-f0-9]{24}@example\.test$/);
   execFileSync(

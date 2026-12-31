@@ -1,60 +1,38 @@
-import { TasksPreview } from '@/_pages/tasks';
-import { loadGoals } from '@/server/goals/index.server';
-import { agenda } from '@/server/recurring/index.server';
-import { BillDates, DebtDates, GoalsPreview } from '@/_pages/finance';
-import { loadDebts } from '@/server/debts/index.server';
-import { BudgetPreview } from '@/entities/budget';
-import { loadBudgets } from '@/server/budgets/index.server';
-import { hasFamilyCapability } from '@/server/modules/access/domain/capability';
 import { DashboardPage } from '@/_pages/dashboard';
 import { AccessDeniedError, requireCurrentFamilyCapability } from '@/server/access/index.server';
-
+import { dashboard } from '@/server/analytics/dashboard';
+import { BillDates, DebtDates, GoalsPreview } from '@/_pages/finance';
+import { BudgetPreview } from '@/entities/budget';
+import { PageHeading } from '@/shared/ui';
 export const metadata = { title: 'Главная' };
-
-export default async function Page() {
-  let family;
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<{ scope?: string }>;
+}) {
+  const scope = (await searchParams).scope === 'private' ? 'private' : 'family';
+  let data;
   try {
-    family = await requireCurrentFamilyCapability('shopping.read');
-  } catch (error) {
-    if (!(error instanceof AccessDeniedError)) throw error;
+    const ctx = await requireCurrentFamilyCapability('tasks.read');
+    data = await dashboard(ctx, scope);
+  } catch (e) {
+    if (e instanceof AccessDeniedError)
+      return <PageHeading title="Главная" description="Для просмотра нужна активная семья." />;
+    throw e;
   }
-  if (!family) return <DashboardPage />;
-
-  const finance = hasFamilyCapability(family.role, 'finance.read');
-  const [{ data, error }, budget, debts, goals, bills, tasks] = await Promise.all([
-    family.client
-      .from('shopping_items')
-      .select('id,title,planned_qty:remaining_qty,unit')
-      .eq('visibility', 'family')
-      .eq('family_id', family.familyId)
-      .is('deleted_at', null)
-      .gt('remaining_qty', 0)
-      .order('created_at', { ascending: false })
-      .order('id', { ascending: false })
-      .limit(4),
-    finance ? loadBudgets(family, 'family') : undefined,
-    finance ? loadDebts(family, 'family') : undefined,
-    finance ? loadGoals(family, 'family', true) : undefined,
-    finance ? agenda(family, 'family') : undefined,
-    family.client
-      .from('tasks')
-      .select('id,title,due_on')
-      .eq('family_id', family.familyId)
-      .eq('status', 'open')
-      .eq('archived', false)
-      .not('due_on', 'is', null)
-      .order('due_on')
-      .limit(3),
-  ]);
-
   return (
-    <DashboardPage
-      tasks={tasks.data && <TasksPreview tasks={tasks.data} />}
-      goals={goals && <GoalsPreview goals={goals} />}
-      bills={bills && <BillDates items={bills} scope="family" mode="dashboard" />}
-      debtDates={debts && <DebtDates book={debts} compact scope="family" />}
-      budget={budget !== undefined && <BudgetPreview scope="family" budget={budget} />}
-      recentShopping={error ? null : (data ?? [])}
-    />
+    <DashboardPage data={data} key={scope}>
+      {!data.child && (
+        <>
+          <BudgetPreview scope={scope} budget={data.budget} />
+          {data.bills && <BillDates items={data.bills} scope={scope} mode="dashboard" />}
+          {data.debts && <DebtDates book={data.debts} compact scope={scope} />}
+          {data.goals && <GoalsPreview scope={scope} goals={data.goals} />}
+          {(!data.bills || !data.debts || !data.goals) && (
+            <p role="alert">Не все финансовые данные доступны. Обновите страницу.</p>
+          )}
+        </>
+      )}
+    </DashboardPage>
   );
 }

@@ -63,6 +63,72 @@ export async function records(ctx: Context, scope: Scope) {
     notes: notes.data as { id: string; title: string }[],
   };
 }
+type EventTiming = Pick<
+  CalendarEvent,
+  | 'event_kind'
+  | 'start_day'
+  | 'year_known'
+  | 'rrule'
+  | 'event_exceptions'
+  | 'local_time'
+  | 'timezone'
+>;
+function eventDates(e: EventTiming, first: string, last: string, zone: string) {
+  let dates: string[];
+  try {
+    if (e.event_kind === 'birthday') {
+      const d = plain(e.start_day);
+      dates = Array.from(new Set([plain(first).year, plain(last).year]))
+        .map((year) => birthday(year, d.month, d.day).toString())
+        .filter((day) => !e.year_known || day >= e.start_day);
+    } else dates = e.rrule ? expandOccurrences(e.start_day, e.rrule, first, last) : [e.start_day];
+  } catch {
+    return [];
+  }
+  return dates.flatMap((day) => {
+    if (e.event_exceptions.some((x) => x.skipped_day === day)) return [];
+    const local = e.local_time
+      ? localTime(day, e.local_time, e.timezone, zone)
+      : { day, time: undefined };
+    return [{ day, local }];
+  });
+}
+export async function upcomingEvents(ctx: Context, scope: Scope, today: string, zone: string) {
+  const { data, error } = await ctx.client
+    .from('calendar_events')
+    .select(
+      'id,title,event_kind,start_day,year_known,rrule,local_time,timezone,event_exceptions(skipped_day)',
+    )
+    .eq(
+      scope === 'private' ? 'owner_user_id' : 'family_id',
+      scope === 'private' ? ctx.user.id : ctx.familyId,
+    );
+  if (error) return null;
+  const first = plain(today).subtract({ days: 2 }).toString(),
+    last = plain(today).add({ days: 8 }).toString(),
+    end = plain(today).add({ days: 6 }).toString();
+  return data
+    .flatMap((e) =>
+      eventDates(e, first, last, zone).map(({ day, local }) => ({
+        ...local,
+        title: e.title,
+        url:
+          '/calendar?scope=' +
+          scope +
+          '&date=' +
+          local.day +
+          '&edit=' +
+          e.id +
+          '&day=' +
+          day +
+          '&view=week',
+      })),
+    )
+    .filter((e) => e.day >= today && e.day <= end)
+    .sort((a, b) => (a.day + (a.time ?? '')).localeCompare(b.day + (b.time ?? '')))
+    .slice(0, 5);
+}
+
 export async function calendar(ctx: Context, q: Query) {
   const { client, user, familyId } = ctx;
   const scope: Scope = q.scope === 'private' ? 'private' : 'family';
@@ -114,22 +180,7 @@ export async function calendar(ctx: Context, q: Query) {
   const first = plain(window.first).subtract({ days: 2 }).toString(),
     last = plain(window.last).add({ days: 2 }).toString();
   for (const e of events) {
-    let dates: string[];
-    try {
-      if (e.event_kind === 'birthday') {
-        const d = plain(e.start_day);
-        dates = Array.from(new Set([plain(first).year, plain(last).year]))
-          .map((year) => birthday(year, d.month, d.day).toString())
-          .filter((day) => !e.year_known || day >= e.start_day);
-      } else dates = e.rrule ? expandOccurrences(e.start_day, e.rrule, first, last) : [e.start_day];
-    } catch {
-      continue;
-    }
-    for (const day of dates) {
-      if (e.event_exceptions.some((x) => x.skipped_day === day)) continue;
-      const local = e.local_time
-        ? localTime(day, e.local_time, e.timezone, zone)
-        : { day, time: undefined };
+    for (const { day, local } of eventDates(e, first, last, zone)) {
       const end = e.end_time ? localTime(day, e.end_time, e.timezone, zone) : null;
       const users = e.event_attendees.map((a) => a.user_id);
       const subject = e.subject_member_id ?? e.subject_member_profile_id;

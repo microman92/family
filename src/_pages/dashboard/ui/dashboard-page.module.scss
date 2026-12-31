@@ -224,3 +224,87 @@
     transform: translateY(-2px);
   }
 }
+
+.panel,
+.columns,
+.numbers {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  align-content: start;
+  overflow-wrap: anywhere;
+}
+.panel {
+  padding: var(--panel-padding);
+  border: 1px solid var(--border);
+  border-radius: var(--panel-radius);
+  background: var(--card);
+  box-shadow: var(--panel-shadow);
+  @include motion.enter;
+  h2 {
+    font-size: 1.16rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  p,
+  small,
+  time {
+    color: var(--muted-foreground);
+    font-size: 0.9rem;
+  }
+}
+.quick,
+.line {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.line {
+  justify-content: space-between;
+}
+.line + .line {
+  border-top: 1px solid var(--border);
+  padding-top: 0.6rem;
+}
+.line a,
+.panel .quick > a:not([data-slot]) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 0.22em;
+}
+.columns {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
+}
+.numbers {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  font-variant-numeric: tabular-nums;
+  a {
+    display: grid;
+    gap: 0.35rem;
+    align-content: start;
+    padding: 1rem;
+    border-radius: 14px;
+    background: var(--secondary);
+    font-size: 0.9rem;
+    @include motion.press;
+  }
+  a:first-child {
+    background: var(--highlight);
+    color: var(--highlight-foreground);
+  }
+  strong {
+    font-size: clamp(1.15rem, 2vw, 1.45rem);
+    letter-spacing: -0.025em;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    a:hover {
+      outline: 1px solid var(--primary);
+    }
+  }
+}

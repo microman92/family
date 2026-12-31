@@ -1,3 +1,4 @@
+import { verifyAnalytics } from './verify-analytics-browser.mjs';
 import { verifyNotes } from './verify-notes-browser.mjs';
 import { verifyTasks } from './verify-tasks-browser.mjs';
 import { verifyPurchaseBrowser } from './verify-purchase-browser.mjs';
@@ -164,6 +165,10 @@ async function verifyBrowser() {
     'Verify family created through onboarding',
   );
   console.log('PASS: onboarding validation, account switch, sign-in and family creation.');
+  if (process.argv.includes('--analytics-only')) {
+    await verifyAnalytics({ page, origin, client, ownerId, familyId, email, checked });
+    return;
+  }
   if (process.argv.includes('--notes-only')) {
     await verifyNotes({ page, origin, client, familyId, checked });
     return;
@@ -734,6 +739,7 @@ try {
   if (failures.length)
     throw new Error(`Responsive audit found ${failures.length} issues:\n${failures.join('\n')}`);
   if (
+    !process.argv.includes('--analytics-only') &&
     !process.argv.includes('--notes-only') &&
     !process.argv.includes('--tasks-only') &&
     !process.argv.includes('--shopping-only') &&

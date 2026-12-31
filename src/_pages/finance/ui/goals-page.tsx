@@ -55,15 +55,24 @@ function Progress({ goal: g }: { goal: SavingGoal }) {
   );
 }
 
-export function GoalsPreview({ goals }: { goals: SavingGoal[] }) {
+export function GoalsPreview({
+  goals,
+  scope = 'family',
+}: {
+  goals: SavingGoal[];
+  scope?: 'private' | 'family';
+}) {
   if (!goals.length) return null;
   const total = goals.reduce((sum, g) => sum + BigInt(g.saved), 0n);
   return (
     <div className={layout.page}>
-      <section className={layout.panel} aria-label="Семейные накопления">
+      <section
+        className={layout.panel}
+        aria-label={scope === 'family' ? 'Семейные накопления' : 'Личные накопления'}
+      >
         <header>
-          <h2>Семейные накопления</h2>
-          <Link href="/finance/goals?scope=family">Все цели</Link>
+          <h2>{scope === 'family' ? 'Семейные накопления' : 'Личные накопления'}</h2>
+          <Link href={'/finance/goals?scope=' + scope}>Все цели</Link>
         </header>
         <p>На счетах активных целей · {sums(total.toString())}</p>
         <div className={styles.preview}>
