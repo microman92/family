@@ -23,7 +23,9 @@ mkdirSync(output, { recursive: true });
 const env = {
   ...process.env,
   FAMILY_AUTH_E2E_BUILD: '1',
+  VAPID_PRIVATE_KEY: '', // Never send real browser pushes from E2E.
   CRON_SECRET: randomBytes(32).toString('hex'),
+  TELEGRAM_REMINDER_SECRET: randomBytes(32).toString('hex'),
   NEXT_PUBLIC_SUPABASE_URL: api,
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: process.env.ANON_KEY,
   // Only the transport to Telegram is replaced. Auth, webhook and database run locally.
@@ -197,6 +199,7 @@ async function verifyBrowser() {
       familyId,
       checked,
       cronSecret: env.CRON_SECRET,
+      reminderSecret: env.TELEGRAM_REMINDER_SECRET,
     });
     return;
   }

@@ -15,6 +15,7 @@ function isPublic(path: string) {
     path === '/auth/callback' ||
     path === '/auth/telegram-bind/callback' ||
     path === '/api/telegram/webhook' ||
+    path === '/notifications-sw.js' ||
     path === '/api/cron/recurring' ||
     path === '/api/cron/telegram-reminders' ||
     path.startsWith('/invite/')

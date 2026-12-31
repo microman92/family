@@ -78,6 +78,7 @@ export async function verifyPurchaseBrowser({
   familyId,
   checked,
   cronSecret,
+  reminderSecret,
 }) {
   const button = (name) => page.getByRole('button', { name, exact: true });
   const amount = page.locator('input[name=amount]');
@@ -175,8 +176,28 @@ export async function verifyPurchaseBrowser({
       await checkBalance(100000, 0, 0);
       await page.goto(origin + '/calendar');
       await page.getByRole('link', { name: 'Домашний интернет', exact: true }).waitFor();
+      const dispatchUrl = origin + '/api/cron/telegram-reminders';
+      assert.equal((await page.request.post(dispatchUrl)).status(), 401);
+      const attempts = await Promise.all(
+        [1, 2].map(() =>
+          page.request.post(dispatchUrl, {
+            headers: { authorization: 'Bearer ' + reminderSecret },
+          }),
+        ),
+      );
+      for (const r of attempts) assert.equal(r.status(), 200, await r.text());
       await page.goto(origin + '/notifications');
-      await page.getByRole('link', { name: 'Домашний интернет', exact: true }).click();
+      const link = page.getByRole('link', { name: 'Домашний интернет', exact: true });
+      await link.waitFor();
+      assert.equal(await link.count(), 1);
+      await audit();
+      const row = page.getByRole('article').filter({ has: link });
+      await row.getByRole('button', { name: /Прочитано/ }).click();
+      await row.getByText('Прочитано', { exact: true }).filter({ visible: true }).waitFor();
+      await row.locator('small').waitFor();
+      await page.reload();
+      await row.locator('small').waitFor();
+      await link.click();
       await button('Оплачено').click();
       await page.getByLabel('Фактическая сумма, сум').fill('18000');
       await audit();
@@ -206,7 +227,24 @@ export async function verifyPurchaseBrowser({
       assert.equal(report.count, 1);
       assert.equal(report.expense, '18000');
       await page.goto(origin + '/notifications');
-      await waitText('Нет активных напоминаний.');
+      assert.equal(await link.count(), 0);
+      await page.getByLabel('Тип уведомлений').selectOption('bill');
+      await page.waitForURL(/kind=bill/);
+      await button('Прочитать все').click();
+      await page.getByText('Непрочитанных в этом разделе — 0').waitFor();
+      await page.getByText('Когда напоминать').click();
+      await page.getByRole('group', { name: 'Задачи', exact: true }).getByLabel('За час').check();
+      await button('Сохранить сроки').click();
+      await page.getByText('Настройки сохранены.').waitFor();
+      await page.reload();
+      await page.getByText('Когда напоминать').click();
+      assert.equal(
+        await page
+          .getByRole('group', { name: 'Задачи', exact: true })
+          .getByLabel('За час')
+          .isChecked(),
+        true,
+      );
       await page.goto(origin + '/finance/recurring?scope=family&view=paid');
       await waitText('Домашний интернет');
       await page.getByRole('link', { name: 'В журнале', exact: true }).click();

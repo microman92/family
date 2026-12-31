@@ -50,9 +50,11 @@ begin
  then raise exception 'FAIL sources'; end if;
  update private.bot_alerts set due=now(),retry_at=now() where actor=uid;
  set local role service_role;
- job:=public.bot_delivery(null,null,false)->0;
- if job is null or job->>'label'<>'Walk' or public.bot_delivery(null,null,false)<>'[]'::jsonb then raise exception 'FAIL claim'; end if;
- perform public.bot_delivery((job->>'id')::uuid,(job->>'lease')::uuid,true);
+ perform public.reminder_worker('{"action":"tick"}');
+ job:=public.reminder_worker('{"action":"claim","telegram":true}')->0;
+ if job is null or public.reminder_worker(job||'{"action":"begin"}')->>'kind' is distinct from 'bot'
+   or public.reminder_worker('{"action":"claim","telegram":true}')<>'[]'::jsonb then raise exception 'FAIL claim'; end if;
+ perform public.reminder_worker(job||'{"action":"finish","result":"sent"}');
  reset role;
  delete from public.telegram_notification_links where user_id=uid;
  if exists(select from private.bot_sessions where actor=uid) then raise exception 'FAIL unlink'; end if;

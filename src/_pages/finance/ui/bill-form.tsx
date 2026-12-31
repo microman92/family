@@ -206,10 +206,10 @@ export function BillForm({
             <input name="end" type="date" max="2199-12-31" defaultValue={bill?.end ?? ''} />
           </label>
           <label>
-            Напомнить в приложении
+            Дополнительно напомнить о платеже
             <select name="reminder" defaultValue={bill ? (bill.reminder ?? '') : 1}>
-              <option value="">Не напоминать</option>
-              <option value="0">В день платежа</option>
+              <option value="">Только по правилам центра уведомлений</option>
+              {bill?.reminder === 0 && <option value="0">В день платежа</option>}
               <option value="1">За день</option>
               <option value="3">За 3 дня</option>
               <option value="7">За неделю</option>

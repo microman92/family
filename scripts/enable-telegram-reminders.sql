@@ -14,8 +14,7 @@ select cron.schedule('family-telegram-reminders','* * * * *',$job$
     headers:=jsonb_build_object('Content-Type','application/json','Authorization','Bearer '||
        (select decrypted_secret from vault.decrypted_secrets where name='family_telegram_reminder_secret')),
     body:='{}'::jsonb,timeout_milliseconds:=18000
-  ) where exists (select from private.bot_alerts where retry_at<=now() and due>now()-interval '6 hours'
-                    and attempts<4 and sent_at is null)
+  );
 $job$);
 
 select cron.schedule('family-telegram-cleanup','*/10 * * * *',$job$

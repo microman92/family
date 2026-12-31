@@ -1,0 +1,133 @@
+@use '../../../shared/styles/motion';
+.root,
+.panel,
+.stack,
+.layout {
+  display: grid;
+  align-content: start;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  gap: 1rem;
+}
+.root {
+  h2 {
+    font-size: 1.2rem;
+    letter-spacing: -0.025em;
+    font-weight: 700;
+  }
+  h3,
+  legend {
+    font-weight: 650;
+  }
+  p,
+  small,
+  time {
+    font-size: 0.9rem;
+    line-height: 1.5;
+    color: var(--muted-foreground);
+  }
+  p:empty {
+    display: none;
+  }
+  label,
+  summary {
+    display: flex;
+    gap: 0.6rem;
+    align-items: center;
+    min-height: 44px;
+    cursor: pointer;
+    font-size: 0.94rem;
+  }
+  input {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--primary);
+  }
+  select {
+    min-height: 44px;
+    padding: 0.5rem 0.75rem;
+    border-radius: 12px;
+    color: var(--foreground);
+    background: var(--background);
+    border: 1px solid var(--input-border);
+    max-width: 100%;
+    min-width: 0;
+  }
+  summary,
+  .panel a {
+    color: var(--primary);
+    font-weight: 600;
+    text-underline-offset: 0.23em;
+  }
+  .panel a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    text-decoration: underline;
+  }
+  .panel .title {
+    font-size: 1.07rem;
+    flex: 1 1 12rem;
+    min-width: 0;
+  }
+  :focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 3px;
+  }
+  button {
+    white-space: normal;
+    height: auto;
+    min-height: 44px;
+    max-width: 100%;
+  }
+}
+.layout {
+  align-items: start;
+}
+.panel {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--panel-radius);
+  box-shadow: var(--panel-shadow);
+  padding: var(--panel-padding);
+  @include motion.enter;
+}
+.row,
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  min-width: 0;
+}
+.meta {
+  justify-content: space-between;
+  font-size: 0.9rem;
+  color: var(--muted-foreground);
+  margin-bottom: 0.4rem;
+}
+.item {
+  border-top: 1px solid var(--border);
+  padding: 1rem 0.8rem 0.25rem;
+}
+.item[data-new='true'] {
+  background: var(--secondary);
+  border: 0;
+  border-inline-start: 3px solid var(--primary);
+  border-radius: 12px;
+  padding-bottom: 0.85rem;
+}
+.stack,
+.panel details {
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border);
+}
+.stack {
+  gap: 0.65rem;
+}
+@media (min-width: 64rem) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr) minmax(18rem, 32%);
+  }
+}

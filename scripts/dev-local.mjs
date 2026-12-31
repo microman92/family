@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
 
 // Resolve only the local Supabase stack. Never fall back to the cloud .env on failure.
@@ -35,6 +36,7 @@ if (
   );
   process.exit(1);
 }
+const reminderKey = randomBytes(32).toString('hex');
 const app = spawn(
   process.execPath,
   ['node_modules/next/dist/bin/next', 'dev', '--hostname', '127.0.0.1', '--port', '3000'],
@@ -46,6 +48,7 @@ const app = spawn(
       NEXT_PUBLIC_SUPABASE_URL: local.API_URL,
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: local.ANON_KEY,
       SUPABASE_SECRET_KEY: local.SERVICE_ROLE_KEY,
+      TELEGRAM_REMINDER_SECRET: reminderKey,
       TELEGRAM_BOT_TOKEN: '',
       TELEGRAM_BOT_USERNAME: '',
       TELEGRAM_WEBHOOK_SECRET: '',
@@ -54,4 +57,26 @@ const app = spawn(
     },
   },
 );
-app.on('exit', (code) => (process.exitCode = code ?? 1));
+// This ephemeral key works only in the child process using the local Supabase stack.
+async function tick() {
+  if (app.exitCode !== null) return;
+  try {
+    const result = await fetch('http://127.0.0.1:3000/api/cron/telegram-reminders', {
+      method: 'POST',
+      redirect: 'error',
+      headers: { authorization: 'Bearer ' + reminderKey },
+      signal: AbortSignal.timeout(20000),
+    });
+    if (!result.ok) throw new Error();
+  } catch {
+    if (app.exitCode === null)
+      console.warn('Локальный планировщик недоступен. Следующая проверка через минуту.');
+  }
+}
+const initial = setTimeout(tick, 10000);
+const timer = setInterval(tick, 60000);
+app.on('exit', (code) => {
+  clearTimeout(initial);
+  clearInterval(timer);
+  process.exitCode = code ?? 1;
+});
