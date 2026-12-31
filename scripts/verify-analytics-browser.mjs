@@ -127,6 +127,9 @@ export async function verifyAnalytics({ client, page, origin, ownerId, familyId,
     await page.locator('main dl').getByText('12 000 сум').waitFor();
     await page.locator('main summary').click();
     const amounts = (text) => text.replace(/[^\d-]/g, '');
+    const region = page.getByRole('region', { name: 'Суммы по месяцам' });
+    assert.equal(await region.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), true);
+    assert.ok(await region.getByText('Доходы', { exact: true }).last().isVisible());
     const row = await page.locator('main tfoot td').allTextContents();
     assert.deepEqual(row.map(amounts), ['100000', '12000', '88000']);
     assert.deepEqual(

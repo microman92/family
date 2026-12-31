@@ -1,3 +1,4 @@
+import { dbContainer } from './local-target.mjs';
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import assert from 'node:assert/strict';
@@ -196,6 +197,16 @@ export async function verifyInvitations({
     assert.deepEqual(messages.shift(), {
       chat_id: String(memberChat),
       text: 'В общий список Family добавили покупку.',
+      reply_markup: {
+        inline_keyboard: [
+          [
+            {
+              text: 'Открыть уведомления',
+              url: env.NEXT_PUBLIC_APP_URL + '/notifications?scope=family',
+            },
+          ],
+        ],
+      },
     });
     console.log(
       'PASS: verified opted-in adult received one generic notification, private recipients not exposed.',
@@ -239,7 +250,7 @@ export async function verifyInvitations({
       [
         'exec',
         '-i',
-        'supabase_db_family-space',
+        dbContainer,
         'psql',
         '-U',
         'postgres',

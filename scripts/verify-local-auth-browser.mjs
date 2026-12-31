@@ -1,3 +1,4 @@
+import { dbContainer } from './local-target.mjs';
 import { randomBytes } from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -106,7 +107,7 @@ try {
       [
         'exec',
         '-i',
-        'supabase_db_family-space',
+        dbContainer,
         'psql',
         '-U',
         'postgres',
@@ -304,7 +305,7 @@ try {
       [
         'exec',
         '-i',
-        'supabase_db_family-space',
+        dbContainer,
         'psql',
         '-U',
         'postgres',
@@ -359,7 +360,7 @@ try {
       [
         'exec',
         '-i',
-        'supabase_db_family-space',
+        dbContainer,
         'psql',
         '-U',
         'postgres',
@@ -432,7 +433,7 @@ try {
       [
         'exec',
         '-i',
-        'supabase_db_family-space',
+        dbContainer,
         'psql',
         '-U',
         'postgres',
@@ -474,7 +475,7 @@ try {
         [
           'exec',
           '-i',
-          'supabase_db_family-space',
+          dbContainer,
           'psql',
           '-U',
           'postgres',
@@ -572,7 +573,7 @@ try {
         [
           'exec',
           '-i',
-          'supabase_db_family-space',
+          dbContainer,
           'psql',
           '-U',
           'postgres',

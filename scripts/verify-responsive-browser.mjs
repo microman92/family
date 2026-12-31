@@ -1,3 +1,5 @@
+import { verifyBrowserSecrets } from './verify-browser-secrets.mjs';
+import { dbContainer, staging } from './local-target.mjs';
 import { verifyMobile } from './verify-mobile-browser.mjs';
 import { verifyAnalytics } from './verify-analytics-browser.mjs';
 import { verifyNotes } from './verify-notes-browser.mjs';
@@ -38,14 +40,37 @@ const env = {
   TELEGRAM_OIDC_CLIENT_ID: 'local-ui-fixture',
   TELEGRAM_OIDC_CLIENT_SECRET: 'local-ui-fixture',
 };
-const generated = ['next-env.d.ts', 'tsconfig.json'].map((path) => [path, readFileSync(path)]);
-const build = spawnSync(process.execPath, ['node_modules/next/dist/bin/next', 'build'], {
-  env,
-  stdio: 'inherit',
-});
-for (const [path, contents] of generated) writeFileSync(path, contents);
-if (build.status !== 0) throw new Error('Responsive test build failed');
-
+const reuse = process.argv.includes('--stage-built');
+if (reuse && !staging) throw new Error('Build reuse is restricted to the isolated stage');
+if (!reuse) {
+  const generated = ['next-env.d.ts', 'tsconfig.json'].map((path) => [path, readFileSync(path)]);
+  const build = spawnSync(process.execPath, ['node_modules/next/dist/bin/next', 'build'], {
+    env,
+    stdio: 'inherit',
+  });
+  for (const [path, contents] of generated) writeFileSync(path, contents);
+  if (build.status !== 0) throw new Error('Responsive test build failed');
+  verifyBrowserSecrets('.next-e2e-auth/static', env);
+}
+if (process.argv.includes('--release')) {
+  if (!staging) throw new Error('Use the isolated local stage for release checks');
+  for (const args of [
+    ['--finance-only'],
+    ['--finance-only', '--bills-only'],
+    ['--notes-only'],
+    ['--analytics-only'],
+    ['--mobile-only'],
+    ['--shopping-only'],
+    [],
+  ]) {
+    const check = spawnSync(process.execPath, [process.argv[1], '--stage-built', ...args], {
+      stdio: 'inherit',
+      env: process.env,
+    });
+    if (check.status !== 0) process.exit(check.status ?? 1);
+  }
+  process.exit(0);
+}
 const options = { auth: { persistSession: false, autoRefreshToken: false } };
 const admin = createClient(api, process.env.SERVICE_ROLE_KEY, options);
 const client = createClient(api, process.env.ANON_KEY, options);
@@ -772,7 +797,7 @@ try {
       [
         'exec',
         '-i',
-        'supabase_db_family-space',
+        dbContainer,
         'psql',
         '-U',
         'postgres',

@@ -15,12 +15,25 @@ begin
  update private.reminder_rules set changed_at=now()-interval '2 days' where user_id=u;
  update private.reminder_channels set enabled_at=now()-interval '2 days' where user_id=u;
  update public.family_members set created_at=now()-interval '5 days' where user_id=u;
+ insert into private.push_subscriptions(user_id,endpoint_hash,encrypted_subscription,enabled_at)
+ values(u,gen_random_uuid()::text,'fixture',now()-interval '5 days');
  insert into public.calendar_events(owner_user_id,created_by,title,event_kind,start_day,local_time,timezone,updated_at)
  values(u,u,'Hidden','meeting',(now() at time zone 'UTC')::date,(now() at time zone 'UTC')::time,'UTC',now()-interval '1 hour') returning id into ev;
  perform public.reminder_worker('{"action":"tick"}');
  listing:=public.notification_center(req||'{"action":"list"}');
  if (select count(*) from private.notifications where source=ev)<>1 or not listing::text like '%Hidden%' then raise exception 'FAIL dedupe'; end if;
  select id into strict notice from private.notifications where source=ev;
+ perform public.reminder_worker('{"action":"tick"}');
+ perform public.reminder_worker('{"action":"claim","push":true}');
+ select jsonb_build_object('id',id,'token',token) into strict j from private.notification_attempts
+  where notification=notice and channel='push';
+ if public.reminder_worker(j||'{"action":"begin"}')->>'kind' is distinct from 'event'
+ or public.reminder_worker(j||'{"action":"begin"}') is distinct from 'null'::jsonb then raise exception 'FAIL duplicate push'; end if;
+ perform public.reminder_worker(j||'{"action":"finish","result":"sent"}');
+ perform public.reminder_worker('{"action":"tick"}');
+ perform public.reminder_worker('{"action":"claim","push":true}');
+ if (select count(*) from private.notification_attempts where notification=notice and channel='push' and state='sent')<>1
+ then raise exception 'FAIL push replay'; end if;
  perform set_config('request.jwt.claim.sub',stranger::text,true);
  if public.notification_center(req||'{"action":"list"}')::text like '%Hidden%' or
  public.notification_center(req||'{"action":"list","scope":"family"}')::text like '%Hidden%' then raise exception 'FAIL private'; end if;
@@ -30,15 +43,15 @@ begin
  perform public.notification_center(req||jsonb_build_object('action','read','id',notice));
  if not exists(select from private.notifications where id=notice and read_at is not null) then raise exception 'FAIL mark'; end if;
  perform public.reminder_worker('{"action":"claim","telegram":true}');
- select jsonb_build_object('id',id,'token',token) into strict j from private.notification_attempts where notification=notice;
+ select jsonb_build_object('id',id,'token',token) into strict j from private.notification_attempts where notification=notice and channel='telegram';
  if public.reminder_worker(j||'{"action":"begin"}')->>'kind' is distinct from 'event'
  or public.reminder_worker(j||'{"action":"begin"}')<>'null' then raise exception 'FAIL exclusive'; end if;
  perform public.reminder_worker(j||'{"action":"finish","result":"retry","delay":120}');
- if not exists(select from private.notification_attempts where notification=notice and state='pending' and retry_at>=now()+interval '120 seconds')
+ if not exists(select from private.notification_attempts where notification=notice and channel='telegram' and state='pending' and retry_at>=now()+interval '120 seconds')
  then raise exception 'FAIL retry after'; end if;
- update private.notification_attempts set retry_at=now() where notification=notice;
+ update private.notification_attempts set retry_at=now() where notification=notice and channel='telegram';
  perform public.reminder_worker('{"action":"claim","telegram":true}');
- select jsonb_build_object('id',id,'token',token) into strict j from private.notification_attempts where notification=notice;
+ select jsonb_build_object('id',id,'token',token) into strict j from private.notification_attempts where notification=notice and channel='telegram';
  update public.telegram_notification_links set verified_at=now() where user_id=u;
  if public.reminder_worker(j||'{"action":"begin"}')<>'null' then raise exception 'FAIL relink'; end if;
  delete from public.calendar_events where id=ev;

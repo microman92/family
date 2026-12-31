@@ -1,3 +1,4 @@
+import { dbContainer } from './local-target.mjs';
 import { verifyCalendar } from './verify-calendar-browser.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -13,7 +14,7 @@ export function cleanTestLedger(ownerId, familyId, email) {
     [
       'exec',
       '-i',
-      'supabase_db_family-space',
+      dbContainer,
       'psql',
       '-U',
       'postgres',

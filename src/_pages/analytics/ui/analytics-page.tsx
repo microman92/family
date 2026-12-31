@@ -219,28 +219,58 @@ function Results({ data: d }: { data: Overview }) {
             <table>
               <thead>
                 <tr>
-                  <th>Месяц</th>
-                  <th>Доходы</th>
-                  <th>Расходы</th>
-                  <th>Поток</th>
+                  <th scope="col">Месяц</th>
+                  <th scope="col">Доходы</th>
+                  <th scope="col">Расходы</th>
+                  <th scope="col">Поток</th>
                 </tr>
               </thead>
               <tbody>
                 {d.months.map((m) => (
                   <tr key={m.month}>
                     <th scope="row">{monthName(m.month)}</th>
-                    <td>{sums(m.income)}</td>
-                    <td>{sums(m.expense)}</td>
-                    <td>{sums(m.cash)}</td>
+                    <td>
+                      <span className={s.mobileLabel} aria-hidden="true">
+                        Доходы
+                      </span>
+                      <span>{sums(m.income)}</span>
+                    </td>
+                    <td>
+                      <span className={s.mobileLabel} aria-hidden="true">
+                        Расходы
+                      </span>
+                      <span>{sums(m.expense)}</span>
+                    </td>
+                    <td>
+                      <span className={s.mobileLabel} aria-hidden="true">
+                        Поток
+                      </span>
+                      <span>{sums(m.cash)}</span>
+                    </td>
                   </tr>
                 ))}
               </tbody>
               <tfoot>
                 <tr>
                   <th scope="row">Итого</th>
-                  <td>{sums(d.income)}</td>
-                  <td>{sums(d.expense)}</td>
-                  <td>{sums(d.cash_flow)}</td>
+                  <td>
+                    <span className={s.mobileLabel} aria-hidden="true">
+                      Доходы
+                    </span>
+                    <span>{sums(d.income)}</span>
+                  </td>
+                  <td>
+                    <span className={s.mobileLabel} aria-hidden="true">
+                      Расходы
+                    </span>
+                    <span>{sums(d.expense)}</span>
+                  </td>
+                  <td>
+                    <span className={s.mobileLabel} aria-hidden="true">
+                      Поток
+                    </span>
+                    <span>{sums(d.cash_flow)}</span>
+                  </td>
                 </tr>
               </tfoot>
             </table>

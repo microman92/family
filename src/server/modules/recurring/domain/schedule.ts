@@ -55,8 +55,22 @@ export function parseRule(start: string, rule: string, last?: string) {
   );
 }
 export function expandOccurrences(start: string, rule: string, first: string, last: string) {
-  if (first > last) return [];
-  return parseRule(start, rule, last)
-    .between(date(first), date(last), true)
-    .map((d) => d.toISOString().slice(0, 10));
+  if (first > last || start > last) return [];
+  const recurrence = parseRule(start, rule, last);
+  // rrule checks UNTIL only after finding a match. A non-existent day would
+  // otherwise scan all the way to year 9999. Use a leap year as the upper bound.
+  const { bymonth, bymonthday, bynmonthday, bysetpos, freq } = recurrence.options;
+  const days = [...bymonthday, ...bynmonthday];
+  if (
+    bymonth?.length &&
+    days.length &&
+    bymonth.every((month) => {
+      const max = new Date(Date.UTC(2000, month, 0)).getUTCDate();
+      return days.every((day) => Math.abs(day) > max);
+    })
+  )
+    return [];
+  if (bysetpos?.length && freq === RRule.DAILY && bysetpos.every((pos) => Math.abs(pos) > 1))
+    return [];
+  return recurrence.between(date(first), date(last), true).map((d) => d.toISOString().slice(0, 10));
 }

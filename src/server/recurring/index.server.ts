@@ -1,3 +1,4 @@
+import { reportFailure } from '@/server/monitoring';
 import 'server-only';
 import { timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
@@ -132,9 +133,11 @@ export async function runBillScheduler(request: Request) {
       cleanRecords('shopping-photos'),
       cleanRecords('record-documents'),
     ]);
+    if (result.failed) reportFailure('cron.bills');
     return reply({ ...result, tasks }, result.failed ? 503 : 200);
   } catch {
-    return reply({ error: 'Schedule unavailable' }, 503);
+    const incident = reportFailure('cron.bills');
+    return reply({ error: 'Schedule unavailable', incident }, 503);
   }
 }
 export async function getBills(request: Request) {

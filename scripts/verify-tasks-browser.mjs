@@ -1,3 +1,4 @@
+import { dbContainer } from './local-target.mjs';
 import { randomBytes } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -32,7 +33,7 @@ export async function verifyTasks({
     [
       'exec',
       '-i',
-      'supabase_db_family-space',
+      dbContainer,
       'psql',
       '-U',
       'postgres',

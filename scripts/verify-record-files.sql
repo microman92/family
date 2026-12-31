@@ -11,6 +11,9 @@ begin
  set local role authenticated;
  if not exists(select from public.record_files where id=file_id) then raise exception 'FAIL own'; end if;
  begin
+  perform public.record_file(cmd||jsonb_build_object('id',gen_random_uuid()));
+  raise exception 'FAIL orphan file association'; exception when insufficient_privilege then null; end;
+ begin
   perform public.record_file(cmd||'{"scope":"family"}');
   raise exception 'FAIL scope'; exception when insufficient_privilege then null; end;
  perform set_config('request.jwt.claim.sub',current_setting('test.fin_member')::uuid::text,true);

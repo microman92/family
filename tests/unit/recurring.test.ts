@@ -43,3 +43,13 @@ it('keeps calendar dates through DST and rejects subdaily and malformed rules', 
   for (const rule of ['FREQ=SECONDLY', 'FREQ=DAILY;INTERVAL=0', 'FREQ=YEARLY;BYMONTHDAY=99'])
     expect(() => expandOccurrences('2026-01-01', rule, '2026-01-01', '2026-01-10')).toThrow();
 });
+
+it('skips impossible month days but retains leap days, negative offsets and mixed month lists', () => {
+  const dates = (parts: string) =>
+    expandOccurrences('2024-01-01', 'FREQ=DAILY;' + parts, '2024-01-01', '2024-04-30');
+  expect(dates('BYMONTH=2;BYMONTHDAY=-30')).toEqual([]);
+  expect(dates('BYMONTH=2,4;BYMONTHDAY=31')).toEqual([]);
+  expect(dates('BYMONTH=2,3;BYMONTHDAY=31')).toEqual(['2024-03-31']);
+  expect(dates('BYMONTH=2;BYMONTHDAY=29,30')).toEqual(['2024-02-29']);
+  expect(dates('BYMONTH=2;BYMONTHDAY=-1')).toEqual(['2024-02-29']);
+});

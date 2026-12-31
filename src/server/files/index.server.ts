@@ -1,3 +1,4 @@
+import { reportFailure } from '@/server/monitoring';
 import 'server-only';
 import { z } from 'zod';
 import { AccessDeniedError, requireCurrentFamilyCapability } from '@/server/access/index.server';
@@ -130,7 +131,7 @@ export async function change(request: Request) {
       if (error.code === 'PT409') return reply('Запись изменилась. Обновите страницу.', 409);
       return reply('Не удалось сохранить изменения. Допустимо до восьми файлов.');
     }
-    if (detach) await cleanRecords(bucket).catch(() => undefined);
+    if (detach) await cleanRecords(bucket).catch(() => reportFailure('storage.cleanup'));
     return Response.json({ ok: true }, { headers });
   } catch (e) {
     return failed(e);

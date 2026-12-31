@@ -137,6 +137,7 @@
   }
 }
 .scroll {
+  container-type: inline-size;
   max-width: 100%;
   overflow: auto;
 }
@@ -161,5 +162,54 @@
 @media (min-width: 58rem) {
   .split {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.mobileLabel {
+  display: none;
+}
+@container (max-width: 38rem) {
+  .root table {
+    display: block;
+    white-space: normal;
+    thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    tbody,
+    tfoot,
+    tr {
+      display: block;
+    }
+    tr {
+      padding-block: 0.85rem;
+      border-bottom: 1px solid var(--border);
+    }
+    th,
+    td {
+      padding: 0.25rem 0;
+      border: 0;
+    }
+    td {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 0.25rem 0.75rem;
+    }
+    td span:last-child {
+      min-width: 0;
+      margin-inline-start: auto;
+    }
+    .mobileLabel {
+      display: inline;
+      color: var(--muted-foreground);
+      font-weight: 400;
+    }
+    tfoot tr {
+      border-bottom: 0;
+    }
   }
 }

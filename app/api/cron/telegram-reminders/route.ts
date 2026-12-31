@@ -1,3 +1,4 @@
+import { reportFailure } from '@/server/monitoring';
 import { timingSafeEqual } from 'node:crypto';
 import { dispatch, schedule } from '@/server/notifications/dispatch';
 
@@ -9,8 +10,11 @@ export async function POST(request: Request) {
     return new Response(null, { status: 401 });
   try {
     await schedule();
-    return Response.json(await dispatch(), { headers: { 'Cache-Control': 'no-store' } });
+    const result = await dispatch();
+    if (result.failed) reportFailure('cron.reminders');
+    return Response.json(result, { headers: { 'Cache-Control': 'no-store' } });
   } catch {
-    return Response.json({ error: 'Очередь недоступна.' }, { status: 503 });
+    const incident = reportFailure('cron.reminders');
+    return Response.json({ error: 'Очередь недоступна.', incident }, { status: 503 });
   }
 }

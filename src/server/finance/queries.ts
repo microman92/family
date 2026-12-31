@@ -1,3 +1,4 @@
+import { reportFailure } from '@/server/monitoring';
 import 'server-only';
 import { sources, type JournalFilters } from './filters';
 import { z } from 'zod';
@@ -93,7 +94,10 @@ export async function journal(
     page_size: limit,
   });
   const result = reportSchema.safeParse(data);
-  if (error || !result.success) return null;
+  if (error || !result.success) {
+    reportFailure('finance.report');
+    return null;
+  }
   return { ...result.data, more: result.data.count > start + result.data.entries.length };
 }
 

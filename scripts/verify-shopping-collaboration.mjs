@@ -1,3 +1,4 @@
+import { dbContainer } from './local-target.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -24,7 +25,7 @@ export async function verifyShoppingCollaboration({
   for (const id of [familyId, user.id]) assert.match(id, /^[0-9a-f-]{36}$/i);
   execFileSync('docker', [
     'exec',
-    'supabase_db_family-space',
+    dbContainer,
     'psql',
     '-U',
     'postgres',
