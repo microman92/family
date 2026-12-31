@@ -1,5 +1,6 @@
 export {
   updateProfile,
+  updateTimeZone,
   updateAvatar,
   removeAvatar,
   requestEmailChange,

@@ -1,0 +1,55 @@
+.wrap {
+  min-width: 0;
+  max-width: 100%;
+  grid-column: 1/-1;
+  overflow-wrap: anywhere;
+  font-size: 0.875rem;
+  button,
+  input {
+    cursor: pointer;
+    min-height: 44px;
+  }
+  .toggle {
+    text-decoration: none;
+    color: var(--primary);
+    font-weight: 600;
+  }
+  .list,
+  .file,
+  label {
+    display: grid;
+    min-width: 0;
+    gap: 8px;
+    grid-template-columns: minmax(0, 1fr);
+    padding-block: 6px;
+  }
+  .file {
+    border-bottom: 1px solid currentColor;
+  }
+  img {
+    border-radius: 12px;
+    object-fit: contain;
+    max-width: 100%;
+  }
+  button,
+  a {
+    width: fit-content;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    color: inherit;
+  }
+  input,
+  progress {
+    width: 100%;
+    max-width: 100%;
+    font: inherit;
+  }
+  input::file-selector-button {
+    padding: 10px;
+    cursor: pointer;
+    border-radius: 12px;
+    border: 1px solid currentColor;
+    background: transparent;
+    color: inherit;
+  }
+}

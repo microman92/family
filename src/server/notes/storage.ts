@@ -9,8 +9,8 @@ function admin() {
   if (!url || !key) throw new Error('Storage configuration missing');
   return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 }
-export function files() {
-  return admin().storage.from(bucket);
+export function files(name: string = bucket) {
+  return admin().storage.from(name);
 }
 export async function cleanNotes() {
   const client = admin();
@@ -53,4 +53,15 @@ export async function normalize(file: File) {
   } catch {
     return null;
   }
+}
+
+export async function cleanRecords(b: 'shopping-photos' | 'record-documents') {
+  const client = admin();
+  const { data, error } = await client.rpc('cleanup_records', { b, removed: [] });
+  if (error) throw error;
+  if (!data?.length) return;
+  const deleted = await client.storage.from(b).remove(data);
+  if (deleted.error) throw deleted.error;
+  const ack = await client.rpc('cleanup_records', { b, removed: data });
+  if (ack.error) throw ack.error;
 }

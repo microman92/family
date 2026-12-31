@@ -1,4 +1,5 @@
 'use client';
+import { Attachments } from '@/features/attachments';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
@@ -122,6 +123,15 @@ function Card({
                     </label>
                   ))}
                 </div>
+              )}
+              {!data.child && (
+                <Attachments
+                  kind="task"
+                  family={data.family}
+                  scope={data.scope}
+                  id={t.id}
+                  version={t.version}
+                />
               )}
               {t.note_tasks?.map(
                 ({ notes: n }) =>

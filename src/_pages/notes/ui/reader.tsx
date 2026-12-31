@@ -1,10 +1,11 @@
 'use client';
+import { Attachments } from '@/features/attachments';
 import Link from 'next/link';
 import { useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { Archive, Pin, ShoppingBasket, Paperclip } from 'lucide-react';
+import { Archive, Pin, ShoppingBasket } from 'lucide-react';
 import { Button } from '@/shared/ui';
-import { fileLimit, type Journal } from '@/server/modules/notes/domain/notes';
+import type { Journal } from '@/server/modules/notes/domain/notes';
 import { Body, Editor, type Seed, type Fields } from './editor';
 import { Related } from './related';
 import s from './notes.module.scss';
@@ -26,7 +27,7 @@ const actions: Record<string, string> = {
   attach: 'Добавлен файл',
   detach: 'Удалён файл',
 };
-const endpoint = '/api/v1/files/upload-intent';
+
 export function Reader({ data, template }: { data: Journal; template?: Seed }) {
   const { scope, family, note: n } = data;
   const base = '/notes?scope=' + scope;
@@ -41,7 +42,7 @@ export function Reader({ data, template }: { data: Journal; template?: Seed }) {
   const requestId = useRef('');
   const article = useRef<HTMLElement>(null);
 
-  function send(action: string, values: Record<string, unknown> = {}, file?: File) {
+  function send(action: string, values: Record<string, unknown> = {}) {
     if (busy) return;
     setNotice('');
     setError('');
@@ -49,21 +50,11 @@ export function Reader({ data, template }: { data: Journal; template?: Seed }) {
       try {
         const target = n ? { id: n.id, version: n.version } : { requestId: requestId.current };
         const body = { family, scope, ...target, ...values };
-        const form = new FormData();
-        if (file) {
-          for (const [k, v] of Object.entries(body)) form.append(k, String(v));
-          form.append('file', file);
-        }
-        const response = await fetch(
-          file ? endpoint : '/api/v1/notes',
-          file
-            ? { method: 'POST', body: form }
-            : {
-                method: n ? 'PATCH' : 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ ...body, action }),
-              },
-        );
+        const response = await fetch('/api/v1/notes', {
+          method: n ? 'PATCH' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...body, action }),
+        });
         const result = await response.json();
         if (!response.ok) {
           setError(result.error || 'Не удалось сохранить изменения.');
@@ -238,48 +229,18 @@ export function Reader({ data, template }: { data: Journal; template?: Seed }) {
               </div>
             </div>
           )}
-          <h2>Вложения · {n.note_attachments.length}/8</h2>
-          {n.note_attachments.map((a) => (
-            <div className={s.bar} key={a.id}>
-              <a className={s.textLink} href={endpoint + '?file=' + a.id}>
-                <Paperclip size={16} aria-hidden />
-                {a.filename} · {Math.ceil(a.bytes / 1024)} КБ
-              </a>
-              <Button
-                disabled={busy}
-                variant="ghost"
-                onClick={() => {
-                  if (window.confirm('Удалить файл «' + a.filename + '»?'))
-                    send('detach', { linked: a.id });
-                }}
-              >
-                Удалить файл
-              </Button>
-            </div>
-          ))}
-          {!n.archived && n.note_attachments.length < 8 && (
-            <label>
-              Прикрепить файл
-              <input
-                disabled={busy}
-                type="file"
-                accept="image/jpeg,image/webp,image/png,text/plain"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  e.target.value = '';
-                  if (!file) return;
-                  if (file.size > fileLimit) {
-                    setError('Максимальный размер файла — 3 МБ.');
-                    return;
-                  }
-                  send('attach', {}, file);
-                }}
-              />
-              <small>
-                JPEG, PNG, WebP до 16 Мп или TXT. До 3 МБ. Изображения сохраняются в WebP.
-              </small>
-            </label>
-          )}
+          <Attachments
+            key={n.id}
+            kind="note"
+            family={family}
+            scope={scope}
+            id={n.id}
+            version={n.version}
+            initial={n.note_attachments}
+            archived={n.archived}
+            busy={busy}
+            onDetach={(id) => send('detach', { linked: id })}
+          />
         </section>
         <aside className={s.panel} aria-label="Связи и доступ">
           <Related data={data} note={n} busy={busy} send={send} />

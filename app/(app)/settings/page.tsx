@@ -2,6 +2,7 @@ import { SettingsPage } from '@/_pages/settings';
 import { createAuthClient, getSupabaseConfig } from '@/server/auth/index.server';
 import {
   updateProfile,
+  updateTimeZone,
   updateAvatar,
   removeAvatar,
   requestEmailChange,
@@ -30,7 +31,7 @@ export default async function Page({
   if (error || !user) redirect('/login');
   const { data: profile, error: profileError } = await client
     .from('profiles')
-    .select('display_name,avatar_path')
+    .select('display_name,avatar_path,timezone')
     .eq('user_id', user.id)
     .single();
   if (profileError || !profile) throw new Error('Не удалось загрузить профиль');
@@ -41,6 +42,20 @@ export default async function Page({
     .maybeSingle();
   if (loginError && !['42P01', 'PGRST205'].includes(loginError.code))
     throw new Error('Не удалось загрузить данные входа');
+  const { data: member } = await client
+    .from('family_members')
+    .select('id,role')
+    .eq('user_id', user.id)
+    .eq('status', 'active')
+    .maybeSingle();
+  const adult = member && member.role !== 'child' ? member.id : null;
+  const { data: birthday } = adult
+    ? await client
+        .from('calendar_events')
+        .select('start_day,year_known')
+        .eq('subject_member_id', adult)
+        .maybeSingle()
+    : { data: null };
   let avatarUrl: string | null = null;
   if (profile.avatar_path) {
     const { data } = await client.storage
@@ -50,6 +65,23 @@ export default async function Page({
   }
   return (
     <SettingsPage
+      preferences={{
+        zone: profile.timezone,
+        zones: [...new Set([profile.timezone, 'UTC', ...Intl.supportedValuesOf('timeZone')])],
+        save: updateTimeZone,
+      }}
+      admin={member?.role === 'admin'}
+      member={adult}
+      birthday={
+        birthday
+          ? new Date(birthday.start_day + 'T00:00:00Z').toLocaleDateString('ru-RU', {
+              timeZone: 'UTC',
+              day: 'numeric',
+              month: 'long',
+              year: birthday.year_known ? 'numeric' : undefined,
+            })
+          : undefined
+      }
       google={{
         linked: !!user.identities?.some((i) => i.provider === 'google'),
         failed: (await searchParams).google === 'failed',

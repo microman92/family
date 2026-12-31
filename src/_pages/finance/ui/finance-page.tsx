@@ -1,3 +1,4 @@
+import { Attachments } from '@/features/attachments';
 import { BudgetPreview } from '@/entities/budget';
 import { loadBudgets } from '@/server/budgets/index.server';
 import Link from 'next/link';
@@ -369,6 +370,13 @@ export async function FinancePage({
                     </div>
                     <details className={styles.details}>
                       <summary>Подробности</summary>
+                      <Attachments
+                        kind="transaction"
+                        family={familyId}
+                        scope={scope}
+                        id={entry.id}
+                        version={1}
+                      />
                       <dl>
                         <div>
                           <dt>Тип</dt>

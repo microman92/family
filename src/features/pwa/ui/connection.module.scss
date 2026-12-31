@@ -1,0 +1,26 @@
+.offline {
+  position: fixed;
+  inset: max(8px, env(safe-area-inset-top)) 8px auto;
+  z-index: 9999;
+  margin: auto;
+  max-width: 38rem;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  padding: 12px 18px;
+  border-radius: 16px;
+  box-shadow: var(--panel-shadow);
+  font-size: 14px;
+}
+.install {
+  font-size: 14px;
+  summary {
+    cursor: pointer;
+    min-height: 44px;
+    padding: 12px 0;
+    color: var(--primary);
+    font-weight: 600;
+  }
+  p {
+    line-height: 1.6;
+  }
+}

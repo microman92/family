@@ -1,3 +1,4 @@
+import { Attachments } from '@/features/attachments';
 import Link from 'next/link';
 import { OperationForm } from '@/features/finance';
 import { balances, paymentOptions, recordOperation } from '@/server/finance/index.server';
@@ -275,6 +276,15 @@ export default async function Page({
                               ) : (
                                 <p role="alert">Счета пока недоступны.</p>
                               ))}
+                            {familyId && (
+                              <Attachments
+                                kind="shopping"
+                                family={familyId}
+                                scope={selected}
+                                id={item.id}
+                                version={item.version}
+                              />
+                            )}
                             <details className={styles.edit}>
                               <summary>Редактировать</summary>
                               <ShoppingEditForm key={item.version}>

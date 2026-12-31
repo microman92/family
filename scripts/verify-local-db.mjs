@@ -49,6 +49,8 @@ const result = spawnSync(
       Buffer.from('\n'),
       readFileSync(new URL('./verify-notes.sql', import.meta.url)),
       Buffer.from('\n'),
+      readFileSync(new URL('./verify-record-files.sql', import.meta.url)),
+      Buffer.from('\n'),
       readFileSync(new URL('./verify-notifications.sql', import.meta.url)),
       Buffer.from('\nrollback;\n'),
     ]),

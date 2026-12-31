@@ -12,6 +12,14 @@ const nextConfig: NextConfig = {
   experimental: { serverActions: { bodySizeLimit: '3mb' } },
   async headers() {
     return [
+      { source: '/api/:path*', headers: [{ key: 'Cache-Control', value: 'private, no-store' }] },
+      {
+        source: '/notifications-sw.js',
+        headers: [
+          { key: 'Cache-Control', value: 'no-cache, must-revalidate' },
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+        ],
+      },
       {
         source: '/account-access',
         headers: [

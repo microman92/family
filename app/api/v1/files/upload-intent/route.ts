@@ -1,1 +1,1 @@
-export { download as GET, upload as POST } from '@/server/notes/index.server';
+export { read as GET, change as POST, change as DELETE } from '@/server/files/index.server';

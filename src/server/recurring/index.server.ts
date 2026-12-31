@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { AccessDeniedError, requireCurrentFamilyCapability } from '@/server/access/index.server';
 import { frequencyFor, parseRule, standardRule } from '@/server/modules/recurring/domain/schedule';
-import { cleanNotes } from '@/server/notes/storage';
+import { cleanNotes, cleanRecords } from '@/server/notes/storage';
 import { generateBills, extendTasks } from './jobs';
 
 type Context = Awaited<ReturnType<typeof requireCurrentFamilyCapability>>;
@@ -127,7 +127,11 @@ export async function runBillScheduler(request: Request) {
     const [result, tasks] = await Promise.all([generateBills(), extendTasks()]);
     if (result.inserted || tasks) refresh();
     if (tasks) revalidatePath('/tasks');
-    await cleanNotes();
+    await Promise.all([
+      cleanNotes(),
+      cleanRecords('shopping-photos'),
+      cleanRecords('record-documents'),
+    ]);
     return reply({ ...result, tasks }, result.failed ? 503 : 200);
   } catch {
     return reply({ error: 'Schedule unavailable' }, 503);

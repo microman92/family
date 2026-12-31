@@ -123,3 +123,20 @@ export async function requestPasswordReset(): Promise<AuthState> {
     ? { error: 'Не удалось отправить письмо. Попробуйте позже.' }
     : { message: 'Письмо для установки или изменения пароля отправлено.' };
 }
+
+export async function updateTimeZone(_state: AuthState, form: FormData): Promise<AuthState> {
+  const timezone = String(form.get('timezone'));
+  if (timezone !== 'UTC' && !Intl.supportedValuesOf('timeZone').includes(timezone))
+    return { error: 'Выберите часовой пояс из списка.' };
+  const session = await authenticatedClient();
+  if (!session) return { error: 'Войдите в аккаунт снова.' };
+  const { error } = await session.client
+    .from('profiles')
+    .update({ timezone })
+    .eq('user_id', session.user.id)
+    .select('user_id')
+    .single();
+  if (error) return { error: 'Не удалось сохранить часовой пояс.' };
+  revalidatePath('/', 'layout');
+  return { message: 'Часовой пояс сохранён.' };
+}

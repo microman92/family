@@ -150,13 +150,19 @@ export async function download(request: Request) {
     if (!id.success) throw new AccessDeniedError();
     const { data, error } = await ctx.client
       .from('note_attachments')
-      .select('id,note_id,filename')
+      .select('id,note_id,filename,mime')
       .eq('id', id.data)
       .maybeSingle();
     if (error || !data) throw new AccessDeniedError();
-    const link = await files().createSignedUrl(data.note_id + '/' + data.id, 60, {
-      download: data.filename,
-    });
+    const link = await files().createSignedUrl(
+      data.note_id + '/' + data.id,
+      60,
+      new URL(request.url).searchParams.has('preview') && data.mime === 'image/webp'
+        ? {}
+        : {
+            download: data.filename,
+          },
+    );
     if (!link.data) throw new Error('File unavailable');
     return new Response(null, {
       status: 302,
