@@ -12,9 +12,13 @@ begin
       or has_table_privilege('anon',r.oid,'delete,truncate,trigger')
      then raise exception 'Anonymous access to %',r.relname; end if;
  end loop;
- for r in select oid,proname,prosecdef,proconfig from pg_proc
+ for r in select oid,proname,prosecdef,proconfig,prorettype from pg_proc
    where pronamespace in ('public'::regnamespace,'private'::regnamespace) loop
-   if has_function_privilege('anon',r.oid,'execute') then raise exception 'Anonymous RPC %',r.proname; end if;
+   -- Hosted Supabase installs ensure_rls as a DDL event trigger, not a callable RPC.
+   if has_function_privilege('anon',r.oid,'execute') and not (
+     r.prorettype='event_trigger'::regtype and r.proname='rls_auto_enable'
+     and exists(select from pg_event_trigger where evtfoid=r.oid and evtname='ensure_rls')
+   ) then raise exception 'Anonymous RPC %',r.proname; end if;
    if r.prosecdef and not exists(select from unnest(r.proconfig) v where v like 'search_path=%')
      then raise exception 'Missing search path in %',r.proname; end if;
  end loop;
