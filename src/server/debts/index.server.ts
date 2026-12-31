@@ -144,7 +144,11 @@ export async function recordDebt(request: Request, debt?: string) {
     if (error)
       return response(
         { error: messages[error.message] ?? 'Не удалось подтвердить операцию. Проверьте журнал.' },
-        error.code === '40001' ? 409 : error.code.startsWith('22') ? 400 : 503,
+        error.code === 'PT409' || error.code === '40001'
+          ? 409
+          : error.code.startsWith('22')
+            ? 400
+            : 503,
       );
     for (const path of [
       '/finance',

@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { AccessDeniedError, requireCurrentFamilyCapability } from '@/server/access/index.server';
 import { frequencyFor, parseRule, standardRule } from '@/server/modules/recurring/domain/schedule';
+import { cleanNotes } from '@/server/notes/storage';
 import { generateBills, extendTasks } from './jobs';
 
 type Context = Awaited<ReturnType<typeof requireCurrentFamilyCapability>>;
@@ -126,6 +127,7 @@ export async function runBillScheduler(request: Request) {
     const [result, tasks] = await Promise.all([generateBills(), extendTasks()]);
     if (result.inserted || tasks) refresh();
     if (tasks) revalidatePath('/tasks');
+    await cleanNotes();
     return reply({ ...result, tasks }, result.failed ? 503 : 200);
   } catch {
     return reply({ error: 'Schedule unavailable' }, 503);
@@ -226,7 +228,7 @@ export async function saveBill(request: Request, ids?: { bill: string; occurrenc
           error:
             errors[error?.message ?? ''] ?? 'Не удалось сохранить платёж. Проверьте параметры.',
         },
-        error?.code === '40001' ? 409 : 400,
+        error?.code === 'PT409' || error?.code === '40001' ? 409 : 400,
       );
     let delayed = false;
     if (scheduling)

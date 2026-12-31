@@ -1,2 +1,2 @@
 export { CalendarPage } from './ui/calendar-page';
-export { Linked, BirthdayInbox } from './ui/linked';
+export { BirthdayInbox } from './ui/linked';

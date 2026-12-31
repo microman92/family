@@ -123,7 +123,11 @@ export async function saveGoal(
             messages[error?.message ?? ''] ??
             'Не удалось подтвердить запись. Проверьте журнал перед повтором.',
         },
-        error?.code === '40001' ? 409 : error?.code.startsWith('22') ? 400 : 503,
+        error?.code === 'PT409' || error?.code === '40001'
+          ? 409
+          : error?.code.startsWith('22')
+            ? 400
+            : 503,
       );
     for (const path of [
       '/finance/goals',

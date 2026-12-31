@@ -46,6 +46,7 @@ export type Task = {
   version: number;
   member_ids: string[];
   profile_ids: string[];
+  note_tasks?: { notes: { id: string; title: string } | null }[];
   shopping_id: string | null;
   status: 'open' | 'done';
   series_id: string | null;

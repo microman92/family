@@ -447,6 +447,9 @@ export function Editor({
           <select value={note} onChange={(a) => setNote(a.target.value)}>
             <option value="">Без заметки</option>
             <option value="new">Создать заметку</option>
+            {note && note !== 'new' && scope === initial && !notes.some((t) => t.id === note) && (
+              <option value={note}>Связанная заметка в архиве</option>
+            )}
             {scope === initial &&
               notes.map((t) => (
                 <option key={t.id} value={t.id}>
@@ -467,7 +470,7 @@ export function Editor({
             </label>
           </>
         ) : (
-          note && <Link href={'/notes?scope=' + scope + '#record-' + note}>Открыть заметку</Link>
+          note && <Link href={'/notes?scope=' + scope + '&item=' + note}>Открыть заметку</Link>
         )}
       </div>
       {error && <p role="alert">{error}</p>}

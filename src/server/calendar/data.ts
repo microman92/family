@@ -47,7 +47,7 @@ export async function records(ctx: Context, scope: Scope) {
       .eq(col, id)
       .eq('archived', false)
       .order('due_on'),
-    client.from('notes').select('id,title,body_markdown').eq(col, id).order('title'),
+    client.from('notes').select('id,title').eq('archived', false).eq(col, id).order('title'),
   ]);
   if (tasks.error || notes.error) throw new Error('Не удалось загрузить связанные записи');
   return {
@@ -60,7 +60,7 @@ export async function records(ctx: Context, scope: Scope) {
       status: string;
       assigned_to: string;
     }[],
-    notes: notes.data as { id: string; title: string; body_markdown: string }[],
+    notes: notes.data as { id: string; title: string }[],
   };
 }
 export async function calendar(ctx: Context, q: Query) {

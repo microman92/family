@@ -46,7 +46,7 @@ begin
  begin
    perform public.task_command(r||'{"version":2,"action":"complete"}');
    raise exception 'FAIL stale';
- exception when serialization_failure then null; end;
+ exception when sqlstate 'PT409' then null; end;
  perform public.task_command(r||'{"version":3,"action":"undo"}');
  perform set_config('request.jwt.claim.sub',current_setting('test.fin_other'),true);
  if exists(select from public.task_history where task_id=t) or exists(select from public.tasks where id=t)

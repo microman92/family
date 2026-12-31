@@ -42,7 +42,7 @@ begin
   begin
     perform public.record_bill('family',fam,gen_random_uuid(),pay);
     raise exception 'FAIL: stale partial';
-  exception when serialization_failure then null; end;
+  exception when sqlstate 'PT409' then null; end;
   begin
     perform public.record_bill('family',fam,gen_random_uuid(),pay||'{"action":"pay","amount":"200000","version":2}');
     raise exception 'FAIL: overdraft';

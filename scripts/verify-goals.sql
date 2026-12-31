@@ -51,7 +51,7 @@ begin
   begin
     perform public.save_goal('family',fam,gen_random_uuid(),transfer);
     raise exception 'FAIL: stale version';
-  exception when serialization_failure then null; end;
+  exception when sqlstate 'PT409' then null; end;
   begin
     perform public.save_goal('family',fam,gen_random_uuid(),transfer||'{"action":"complete","version":2}');
     raise exception 'FAIL: completion below target';

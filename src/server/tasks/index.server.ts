@@ -45,7 +45,7 @@ export async function loadTasks(scope: Scope): Promise<Data> {
     const { data, error } = await client
       .from('tasks')
       .select(
-        'id,title,description,category,priority,state,due_on,assigned_to,member_ids,profile_ids,shopping_id,version,status,series_id,recurrence,series_stopped,task_checklist_items(id,title,done,sort_order),task_history(version,recorded_at,actor,action)',
+        'id,title,description,category,priority,state,due_on,assigned_to,member_ids,profile_ids,shopping_id,version,status,series_id,recurrence,series_stopped,note_tasks(notes(id,title)),task_checklist_items(id,title,done,sort_order),task_history(version,recorded_at,actor,action)',
       )
       .eq(col, id)
       .order('due_on', { nullsFirst: false })
@@ -53,7 +53,7 @@ export async function loadTasks(scope: Scope): Promise<Data> {
       .order('id')
       .range(offset, offset + 299);
     if (error) throw new Error('Не удалось получить задачи.');
-    for (const row of data as Task[]) {
+    for (const row of data as unknown as Task[]) {
       row.task_checklist_items.sort((a, b) => a.sort_order - b.sort_order);
       row.task_history.sort((a, b) => b.version - a.version);
       rows.push(row);
@@ -135,7 +135,7 @@ export async function write(request: Request) {
     if (ctx.familyId !== body.family) throw new AccessDeniedError();
     const { data, error } = await ctx.client.rpc('task_command', { body });
     if (error?.code === '42501') throw new AccessDeniedError();
-    if (error?.code === '40001')
+    if (error?.code === 'PT409' || error?.code === '40001')
       return reply({ error: 'Задача изменилась. Обновите страницу и повторите действие.' }, 409);
     if (error?.message === 'Invalid recurrence')
       return reply(

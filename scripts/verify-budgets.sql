@@ -16,7 +16,7 @@ begin
   begin
     perform public.set_budget('family',f,month,'food','7000',1);
     raise exception 'FAIL: stale budget version';
-  exception when serialization_failure then null; end;
+  exception when sqlstate 'PT409' then null; end;
   info:=public.monthly_budgets('family',f,month,true);
   if jsonb_array_length(info->'limits')<>2 or jsonb_array_length(info->'history')<>3
     or info->>'actual' is distinct from public.finance_report('family',f,jsonb_build_object(

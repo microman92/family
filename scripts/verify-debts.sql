@@ -29,7 +29,7 @@ begin
   begin
     perform public.record_debt('family',f,gen_random_uuid(),pay);
     raise exception 'FAIL: stale payment';
-  exception when serialization_failure then null; end;
+  exception when sqlstate 'PT409' then null; end;
   begin
     perform public.record_debt('family',f,gen_random_uuid(),pay||'{"version":2,"principal":"6001"}');
     raise exception 'FAIL: excess principal';

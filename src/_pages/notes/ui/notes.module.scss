@@ -1,0 +1,241 @@
+@use '../../../shared/styles/motion';
+.root,
+.stack,
+.panel,
+.notice,
+.entry,
+.grid,
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  min-width: 0;
+  gap: 1rem;
+  overflow-wrap: anywhere;
+}
+.root {
+  gap: 1.25rem;
+  h1,
+  h2,
+  h3 {
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: -0.025em;
+  }
+  h1 {
+    font-size: clamp(1.55rem, 3vw, 2.2rem);
+  }
+  h2,
+  h3 {
+    font-size: 1.16rem;
+  }
+  label {
+    display: grid;
+    gap: 0.45rem;
+    min-width: 0;
+    font-weight: 600;
+    font-size: 0.92rem;
+  }
+  input:not([type='hidden'], [type='checkbox']),
+  select,
+  textarea {
+    min-width: 0;
+    width: 100%;
+    min-height: 44px;
+    max-width: 100%;
+    border: 1px solid var(--input-border);
+    border-radius: 12px;
+    padding: 0.65rem 0.8rem;
+    background: var(--background);
+    color: var(--foreground);
+    font: inherit;
+    font-weight: 400;
+    font-size: 1rem;
+  }
+  textarea {
+    resize: vertical;
+    line-height: 1.65;
+  }
+  input::file-selector-button {
+    color: var(--primary);
+    margin-right: 1rem;
+    cursor: pointer;
+  }
+  input[type='checkbox'] {
+    accent-color: var(--primary);
+    width: 1rem;
+    height: 1rem;
+    margin-right: 0.4rem;
+    vertical-align: middle;
+  }
+  summary {
+    cursor: pointer;
+    color: var(--primary);
+    padding: 0.65rem 0;
+    min-height: 44px;
+    font-weight: 600;
+  }
+  details p {
+    font-size: 0.9rem;
+    margin-block: 0.5rem;
+  }
+  small,
+  .row > span,
+  .bar > span,
+  time {
+    color: var(--muted-foreground);
+    font-size: 0.875rem;
+    font-weight: 500;
+  }
+  :is(button, a) {
+    max-width: 100%;
+    white-space: normal;
+    height: auto;
+    min-height: 44px;
+  }
+  :focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 3px;
+  }
+}
+.row,
+.bar,
+.tabs,
+.textLink,
+.row span {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.row {
+  input[type='search'] {
+    flex: 2 1 15rem;
+  }
+  select {
+    flex: 1 1 9rem;
+  }
+}
+.bar {
+  justify-content: space-between;
+}
+.tabs {
+  width: fit-content;
+  background: var(--secondary);
+  padding: 0.25rem;
+  border-radius: 16px;
+  gap: 0.25rem;
+  a {
+    display: flex;
+    align-items: center;
+    padding: 0.5rem 1.1rem;
+    border-radius: 12px;
+    font-weight: 600;
+    @include motion.press;
+  }
+  [aria-current] {
+    background: var(--primary);
+    color: var(--primary-foreground);
+  }
+}
+.textLink,
+.body a {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 0.24em;
+}
+.textLink {
+  display: inline-flex;
+}
+.grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+}
+.panel,
+.entry,
+.empty {
+  padding: var(--panel-padding);
+  border-radius: var(--panel-radius);
+  border: 1px solid var(--border);
+  background: var(--card);
+  box-shadow: var(--panel-shadow);
+}
+.panel {
+  align-self: start;
+  @include motion.enter;
+}
+.notice,
+.empty {
+  background: var(--secondary);
+  border-radius: 14px;
+  padding: 1rem;
+  gap: 0.5rem;
+}
+.empty {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  padding: 2.25rem;
+}
+.entry {
+  @include motion.press;
+  gap: 0.7rem;
+  time {
+    margin-inline-start: auto;
+  }
+  p {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    line-height: 1.55;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      border-color: var(--primary);
+    }
+  }
+}
+.body {
+  min-width: 0;
+  overflow-x: auto;
+  line-height: 1.75;
+  > * + * {
+    margin-top: 0.9rem;
+  }
+  ul,
+  ol {
+    padding-inline-start: 1.4rem;
+    list-style: revert;
+  }
+  li:has(> input) {
+    list-style: none;
+  }
+  blockquote {
+    padding-inline-start: 1rem;
+    border-inline-start: 3px solid var(--primary);
+  }
+  pre,
+  code {
+    background: var(--secondary);
+    border-radius: 0.45rem;
+    padding: 0.15rem 0.3rem;
+    white-space: pre-wrap;
+  }
+  pre {
+    padding: 1rem;
+  }
+  td,
+  th {
+    border: 1px solid var(--border);
+    padding: 0.5rem;
+  }
+  a {
+    min-height: auto;
+  }
+}
+@media (min-width: 68rem) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr) minmax(18rem, 30%);
+  }
+}

@@ -1,54 +1,8 @@
 import { birthdayMessages } from '@/server/calendar/data';
 import Link from 'next/link';
-import { PageHeading, Button } from '@/shared/ui';
-
-import { AccessDeniedError, requireCurrentFamilyCapability } from '@/server/access/index.server';
-import { records, type Context } from '@/server/calendar/data';
+import type { Context } from '@/server/calendar/data';
 import type { Scope } from '@/server/modules/calendar/domain/dates';
 import s from './calendar.module.scss';
-
-export async function Linked({ section, scope }: { section: 'notes'; scope: Scope }) {
-  let ctx;
-  try {
-    ctx = await requireCurrentFamilyCapability('calendar.read');
-  } catch (e) {
-    if (e instanceof AccessDeniedError)
-      return <PageHeading title={'Заметки'} description="Для вашей роли раздел недоступен." />;
-    throw e;
-  }
-  const data = await records(ctx, scope);
-  const list = data[section];
-  return (
-    <div className={s.root}>
-      <PageHeading title={'Заметки'} description="Записи из календаря">
-        <Button asChild variant="outline">
-          <Link href={'/calendar?scope=' + scope}>К календарю</Link>
-        </Button>
-      </PageHeading>
-      <nav className={s.tabs} aria-label="Видимость">
-        <Link
-          href={'/' + section + '?scope=family'}
-          aria-current={scope === 'family' ? 'page' : undefined}
-        >
-          Семья
-        </Link>
-        <Link
-          href={'/' + section + '?scope=private'}
-          aria-current={scope === 'private' ? 'page' : undefined}
-        >
-          Личное
-        </Link>
-      </nav>
-      {!list.length && <p>Здесь можно открыть записи, добавленные в форме события.</p>}
-      {list.map((row) => (
-        <section className={s.card} key={row.id} id={'record-' + row.id}>
-          <h2>{row.title}</h2>
-          <p>{row.body_markdown}</p>
-        </section>
-      ))}
-    </div>
-  );
-}
 
 export async function BirthdayInbox({ ctx, scope }: { ctx: Context; scope: Scope }) {
   const { data, error } = await birthdayMessages(ctx, scope);

@@ -105,7 +105,8 @@ export async function mutate(request: Request) {
     if (error?.code === '42501') throw new AccessDeniedError();
     if (error?.code === '23505')
       return fail('День рождения уже добавлен. Откройте его через профиль участника.', 409);
-    if (error?.code === '40001') return fail('Событие изменилось. Обновите страницу.', 409);
+    if (error?.code === 'PT409' || error?.code === '40001')
+      return fail('Событие изменилось. Обновите страницу.', 409);
     if (error || !data) return fail('Проверьте данные события и связанные записи.');
     for (const path of ['/calendar', '/family', '/tasks', '/notes', '/notifications', '/dashboard'])
       revalidatePath(path);

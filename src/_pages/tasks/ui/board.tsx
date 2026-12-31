@@ -123,6 +123,14 @@ function Card({
                   ))}
                 </div>
               )}
+              {t.note_tasks?.map(
+                ({ notes: n }) =>
+                  n && (
+                    <Link key={n.id} href={'/notes?scope=' + data.scope + '&item=' + n.id}>
+                      Заметка «{n.title}»
+                    </Link>
+                  ),
+              )}
               {product && (
                 <Link href={'/shopping?scope=' + data.scope + '#purchase-' + product.id}>
                   <ShoppingBasket size={17} />

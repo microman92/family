@@ -135,7 +135,7 @@ export async function putBudget(request: Request) {
       amount_uzs: p.amount,
       expected_version: p.version,
     });
-    if (error?.code === '40001')
+    if (error?.code === 'PT409' || error?.code === '40001')
       return reply({ error: 'Лимит уже изменили. Обновите страницу и проверьте сумму.' }, 409);
     if (error?.code === '42501') throw new AccessDeniedError();
     if (error?.code === '22023')

@@ -46,6 +46,8 @@ const result = spawnSync(
       readFileSync(new URL('./verify-bot-assistant.sql', import.meta.url)),
       Buffer.from('\n'),
       readFileSync(new URL('./verify-household-tasks.sql', import.meta.url)),
+      Buffer.from('\n'),
+      readFileSync(new URL('./verify-notes.sql', import.meta.url)),
       Buffer.from('\nrollback;\n'),
     ]),
     stdio: ['pipe', 'inherit', 'inherit'],
