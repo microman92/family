@@ -1,3 +1,4 @@
+import { checkRoutes } from './verify-release-routes.mjs';
 import { dbContainer } from './local-target.mjs';
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -139,11 +140,12 @@ export async function verifyInvitations({
     assert.ifError(error);
     assert.deepEqual(data, expected ? [{ role: expected }] : []);
   }
-  const recipient = await browser.newPage({
+  const recipientContext = await browser.newContext({
     viewport: { width: 320, height: 795 },
     isMobile: true,
     hasTouch: true,
   });
+  const recipient = await recipientContext.newPage();
   recipient.setDefaultTimeout(12000);
   try {
     const adult = await makeUser('Тестовый взрослый');
@@ -175,6 +177,7 @@ export async function verifyInvitations({
     await button(recipient, 'Принять приглашение').click();
     await recipient.waitForURL('**/dashboard');
     await checkRole(adult, 'member');
+    await checkRoutes(recipient, origin, 'member');
     assert.deepEqual(await recipients(), []);
     await recipient.goto(origin + '/settings');
     await button(recipient, 'Включить уведомления').click();
@@ -287,6 +290,7 @@ export async function verifyInvitations({
     await button(recipient, 'Принять приглашение').click();
     await recipient.waitForURL('**/dashboard');
     await checkRole(child, 'child');
+    await checkRoutes(recipient, origin, 'child');
     await recipient.goto(origin + '/settings');
     await button(recipient, 'Включить уведомления').click();
     await expect(button(recipient, 'Выключить уведомления')).toBeVisible();
@@ -314,6 +318,6 @@ export async function verifyInvitations({
     );
   } finally {
     server.off('message', onMessage);
-    await recipient.close();
+    await recipientContext.close();
   }
 }

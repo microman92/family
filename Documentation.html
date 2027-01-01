@@ -1467,11 +1467,18 @@ interface LedgerPostingPort {
 <p><strong>Версия:</strong> 2.0 · <strong>Дата:</strong> 26.10.2026 · <strong>Цель:</strong> весь функционал <a href="PRD.md">PRD.md</a> и <a href="SPEC.md">SPEC.md</a> в целевом V1 с опциональным Telegram-помощником.
 Назначение: самостоятельная разработка или последовательная работа AI-агента. Каждая фаза содержит завершённый проверяемый результат; ни один пункт не считается готовым без работающего кода и теста.</p>
 </blockquote>
+<h3>Приёмка V1 · 02.01.2027</h3>
+<ul>
+<li class="task-list-item"><input class="task-list-item-checkbox" type="checkbox" checked disabled/>Разделены Production и Preview. Проверены 37 миграций на отдельной ветке Neon и полный локальный Supabase, переход с фазы 11, 6 000 проводок, восстановление базы и приватного аватара.</li>
+<li class="task-list-item"><input class="task-list-item-checkbox" type="checkbox" checked disabled/>Пройдены 16 закрытых страниц для гостя, администратора, взрослого и ребёнка, две сессии покупок, финансовая сверка и одно уведомление после двух запусков. Проверена готовность установки Chromium. Добавлен <a href="docs/operations.md">регламент</a>.</li>
+<li class="task-list-item"><input class="task-list-item-checkbox" type="checkbox" checked disabled/>Обе модели Telegram проверены на синтетическом аудио и тексте. В рабочую базу сценарии не записывались. Миграции, webhook, секреты и расписание Telegram опубликованы.</li>
+<li class="task-list-item"><input class="task-list-item-checkbox" type="checkbox" disabled/>Gate 19 и тег v1.0.0 ожидают проверки на телефоне, внешней доставки, полного резервирования и облачного стенда приложения. <a href="docs/phase-19-report.md">Чек-лист и результаты</a>.</li>
+</ul>
 <p><strong>Статус на 31.12.2026:</strong> фаза 1 завершена; фазы 2 и 4 не закрыты, Gate 3 пройден локально для текущей схемы, Gate 5 пройден локально по согласованному раннему переходу. Gate 6–18 пройдены локально. Фаза 19 не завершена. Проверенные задачи внутри незавершённых фаз отмечены отдельно.</p>
 <h3>Telegram и публикация фаз 12–18 · 01.01.2027</h3>
 <ul>
 <li class="task-list-item"><input class="task-list-item-checkbox" type="checkbox" checked disabled/>Подготовлены 12 команд и меню. Проверены создание, списки и действия с черновиками на локальной базе с откатом. <a href="docs/telegram-assistant.md">Порядок проверки</a>.</li>
-<li class="task-list-item"><input class="task-list-item-checkbox" type="checkbox" disabled/>После добавления ключей ИИ проверить реальную расшифровку голоса и планирование по свободному тексту.</li>
+<li class="task-list-item"><input class="task-list-item-checkbox" type="checkbox" disabled/>Проверить голос владельца в Telegram. Реальные API прошли проверку с синтетическим аудио и свободным текстом.</li>
 </ul>
 <h3>Проверка доступа и стабильности · 31.12.2026</h3>
 <ul>
@@ -1509,7 +1516,7 @@ interface LedgerPostingPort {
 <ul>
 <li class="task-list-item"><input class="task-list-item-checkbox" type="checkbox" checked disabled/>Дополнительный этап после фазы 12 сохранён в <code>6c613a1</code>. Кнопки и ручной ввод доступны без ИИ. Голосовые запросы обрабатывает Gemini, планирование — GPT-6 Luna. Добавлены уточнения, подтверждение и персональные напоминания.</li>
 <li class="task-list-item"><input class="task-list-item-checkbox" type="checkbox" checked disabled/>Локально проверены миграция <code>20261230190647</code>, изоляция, защита от повторов, шесть типов записей и очередь. Внешние API проверены на тестовых ответах. Линтер, типы, форматирование и сборка прошли.</li>
-<li class="task-list-item"><input class="task-list-item-checkbox" type="checkbox" disabled/>При публикации применить миграции календаря, помощника и задач, добавить ключи, обновить webhook и включить Cron. Проверить реальное аудио и доставку в личный чат. <a href="docs/telegram-assistant.md">Инструкция</a>.</li>
+<li class="task-list-item"><input class="task-list-item-checkbox" type="checkbox" disabled/>После публикации проверить голосовое сообщение с телефона и доставку в личный чат. <a href="docs/telegram-assistant.md">Инструкция</a>.</li>
 </ul>
 <h3>Семейный календарь · 30.12.2026</h3>
 <ul>
@@ -2156,13 +2163,13 @@ Gate: PASS/FAIL
 <h3>Задачи</h3>
 <ul>
 <li class="task-list-item"><input class="task-list-item-checkbox" type="checkbox" disabled/><strong>T-195</strong> Создать staging и production Supabase/хостинг окружения с разделением секретов.</li>
-<li class="task-list-item"><input class="task-list-item-checkbox" type="checkbox" disabled/><strong>T-196</strong> Прогнать SQL migrations из нуля и upgrade существующей БД на staging.</li>
+<li class="task-list-item"><input class="task-list-item-checkbox" type="checkbox" checked disabled/><strong>T-196</strong> Прогнать SQL migrations из нуля и upgrade существующей БД на staging.</li>
 <li class="task-list-item"><input class="task-list-item-checkbox" type="checkbox" disabled/><strong>T-197</strong> Настроить secrets, cron secrets, rate limits, storage, backups и RLS в production.</li>
 <li class="task-list-item"><input class="task-list-item-checkbox" type="checkbox" disabled/><strong>T-198</strong> Настроить базовое логирование/алерты, не логировать private данные.</li>
-<li class="task-list-item"><input class="task-list-item-checkbox" type="checkbox" disabled/><strong>T-199</strong> Сделать smoke tests каждого route/роли и ручную проверку финансовой точности.</li>
-<li class="task-list-item"><input class="task-list-item-checkbox" type="checkbox" disabled/><strong>T-200</strong> Выполнить семейный walkthrough: муж, жена, ребёнок, покупки, платежи и бюджеты.</li>
+<li class="task-list-item"><input class="task-list-item-checkbox" type="checkbox" checked disabled/><strong>T-199</strong> Сделать smoke tests каждого route/роли и ручную проверку финансовой точности.</li>
+<li class="task-list-item"><input class="task-list-item-checkbox" type="checkbox" checked disabled/><strong>T-200</strong> Выполнить семейный walkthrough: муж, жена, ребёнок, покупки, платежи и бюджеты.</li>
 <li class="task-list-item"><input class="task-list-item-checkbox" type="checkbox" disabled/><strong>T-201</strong> Проверить живые in-app notifications и PWA установки на поддерживаемых браузерах.</li>
-<li class="task-list-item"><input class="task-list-item-checkbox" type="checkbox" disabled/><strong>T-202</strong> Описать onboarding, обслуживание, сбор ошибок, правила исправления финансовых операций.</li>
+<li class="task-list-item"><input class="task-list-item-checkbox" type="checkbox" checked disabled/><strong>T-202</strong> Описать onboarding, обслуживание, сбор ошибок, правила исправления финансовых операций.</li>
 <li class="task-list-item"><input class="task-list-item-checkbox" type="checkbox" disabled/><strong>T-203</strong> Создать release checklist и отметить все требования V1 из PRD как done.</li>
 <li class="task-list-item"><input class="task-list-item-checkbox" type="checkbox" disabled/><strong>T-204</strong> Зафиксировать git tag <code>v1.0.0</code>, ADR, changelog, невыполненные ограничения и backlog AI отдельно.</li>
 </ul>

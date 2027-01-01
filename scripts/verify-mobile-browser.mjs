@@ -127,6 +127,11 @@ export async function verifyMobile({ page, origin, client, ownerId, familyId, ch
   ]);
   const manifest = await page.request.get(origin + '/manifest.webmanifest');
   assert.equal((await manifest.json()).display, 'standalone');
+  const session = await page.context().newCDPSession(page);
+  const { installabilityErrors } = await session.send('Page.getInstallabilityErrors');
+  await session.detach();
+  assert.deepEqual(installabilityErrors, []);
+  console.log('PASS: Chromium installability checks');
   await page.context().setOffline(true);
   try {
     await page.getByText(/Нет сети. Только просмотр/).waitFor();

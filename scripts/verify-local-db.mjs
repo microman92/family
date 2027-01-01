@@ -23,6 +23,9 @@ const result = spawnSync(
   {
     input: [
       fixture('catalog'),
+      'begin;',
+      fixture('release-family'),
+      'rollback;',
       fixture('phase-two'),
       fixture('password-login-security'),
       fixture('shopping-security'),

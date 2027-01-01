@@ -1,3 +1,4 @@
+import { checkRoutes, checkInbox } from './verify-release-routes.mjs';
 import { verifyBrowserSecrets } from './verify-browser-secrets.mjs';
 import { dbContainer, staging } from './local-target.mjs';
 import { verifyMobile } from './verify-mobile-browser.mjs';
@@ -26,6 +27,10 @@ mkdirSync(output, { recursive: true });
 const env = {
   ...process.env,
   FAMILY_AUTH_E2E_BUILD: '1',
+  GEMINI_API_KEY: '',
+  OPENAI_API_KEY: '',
+  PUSH_STORAGE_KEY: randomBytes(32).toString('base64url'),
+  VAPID_PUBLIC_KEY: '',
   VAPID_PRIVATE_KEY: '', // Never send real browser pushes from E2E.
   CRON_SECRET: randomBytes(32).toString('hex'),
   TELEGRAM_REMINDER_SECRET: randomBytes(32).toString('hex'),
@@ -57,7 +62,11 @@ if (process.argv.includes('--release')) {
   for (const args of [
     ['--finance-only'],
     ['--finance-only', '--bills-only'],
+    ['--finance-only', '--goals-only'],
+    ['--finance-only', '--debts-only'],
+    ['--finance-only', '--calendar-only'],
     ['--notes-only'],
+    ['--tasks-only'],
     ['--analytics-only'],
     ['--mobile-only'],
     ['--shopping-only'],
@@ -133,8 +142,14 @@ async function verifyBrowser() {
     await new Promise((resolve) => setTimeout(resolve, 1000));
   }
   if (!ready) throw new Error('Responsive server timed out');
-  browser = await chromium.launch(process.platform === 'win32' ? { channel: 'chrome' } : {});
-  const context = await browser.newContext({ permissions: ['clipboard-read', 'clipboard-write'] });
+  const launch = process.platform === 'win32' ? { channel: 'chrome' } : {};
+  const contextOptions = { permissions: ['clipboard-read', 'clipboard-write'] };
+  // Installability checks require a regular profile. Playwright disposes this temporary profile.
+  const mobile = process.argv.includes('--mobile-only');
+  browser = mobile
+    ? await chromium.launchPersistentContext('', { ...launch, ...contextOptions })
+    : await chromium.launch(launch);
+  const context = mobile ? browser : await browser.newContext(contextOptions);
   const page = await context.newPage();
   page.on('pageerror', (error) => failures.push(error.message));
   const garden = page.waitForResponse(`${origin}/garden.webp`);
@@ -160,6 +175,8 @@ async function verifyBrowser() {
     await page.waitForURL('**/onboarding');
     await page.getByText(email, { exact: true }).waitFor();
   }
+  if (process.argv.includes('--stage-built') && process.argv.length === 3)
+    await checkRoutes(page, origin, 'guest');
   await enterAccount();
   if (await page.getByRole('link', { name: 'Вход', exact: true }).count())
     throw new Error('Onboarding must not link back to login while signed in');
@@ -649,6 +666,7 @@ async function verifyBrowser() {
   if (selection !== invitationUrl.length)
     failures.push('Clipboard fallback did not select the full link');
 
+  await checkRoutes(page, origin, 'admin');
   await verifyInvitations({
     browser,
     owner: page,
@@ -662,6 +680,7 @@ async function verifyBrowser() {
     invitationUrl,
     invitedUserIds,
   });
+  await checkInbox(page, origin, ownerId, familyId);
   const touchContext = await browser.newContext({
     storageState: await context.storageState(),
     isMobile: true,

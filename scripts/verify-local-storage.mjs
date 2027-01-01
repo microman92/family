@@ -99,6 +99,27 @@ try {
     !(await owner.storage.from('profile-avatars').download(path)).error,
     'Other user deleted avatar',
   );
+  const bucket = owner.storage.from('profile-avatars');
+  const copy = await bucket.download(path);
+  assert(!copy.error, 'Could not back up avatar');
+  const bytes = Buffer.from(await copy.data.arrayBuffer());
+  assert(bytes.equals(image), 'Backup mismatch');
+  assert(!(await bucket.remove([path])).error, 'Fixture removal failed');
+  assert((await bucket.download(path)).error, 'Fixture still present');
+  assert(
+    !(await bucket.upload(path, bytes, { contentType: 'image/webp' })).error,
+    'Restore failed',
+  );
+  const restored = await bucket.download(path);
+  assert(
+    !restored.error && Buffer.from(await restored.data.arrayBuffer()).equals(image),
+    'Restore mismatch',
+  );
+  assert(
+    (await other.storage.from('profile-avatars').download(path)).error,
+    'Restored file leaked',
+  );
+  console.log('PASS: byte-for-byte avatar recovery with access checks');
   console.log(
     'PASS: local Storage API prevents another user from reading, signing, uploading or deleting an avatar',
   );
